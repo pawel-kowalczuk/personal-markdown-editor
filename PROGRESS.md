@@ -12,15 +12,18 @@ Specyfikacja: `docs/SPEC.md`. Aktualizowany po każdym istotnym etapie.
 - [x] Backend Rust (odczyt/kodowania, bezpieczny zapis, drzewo, watcher, magazyn, `mdasset`, single instance, nawigacja). 16 testów Rust.
 - [x] Parser + renderer z mapą źródłową, synchronizacja zaznaczenia i przewijania.
 - [x] Pełny frontend: edytor, formatowanie, zakładki, drzewo, outline, podgląd, checklisty, dialogi, menu, ustawienia, motywy, sesja, odzyskiwanie, D&D.
-- [x] Testy jednostkowe: 73 (Vitest). E2E WebDriver: 24 scenariusze – wszystkie PASS na buildzie debug z osadzonymi zasobami.
+- [x] Testy jednostkowe: 73 (Vitest). E2E WebDriver: 26 scenariuszy – wszystkie PASS (debug, release, wersja zainstalowana).
 - [x] Kontrola wizualna na zrzutach (tests/e2e/screens.mjs) – poprawione: kolizja klasy `.md` w drzewie, zaznaczenie pod aktywnym wierszem, warstwy menu/dialogów, punkty list mieszanych.
 - [x] Instalator NSIS: polskie komunikaty (`src-tauri/nsis/Polish.nsh`), własne hooki skojarzeń (`src-tauri/nsis/hooks.nsh`) – tylko „Otwórz za pomocą”, bez zmiany domyślnego programu.
 - [x] Dokumentacja: README, docs/TECHNICAL.md, CHANGELOG, THIRD_PARTY_LICENSES (generowane).
 
-## W toku
-- [ ] Finalny build release + pełne E2E na release + pomiary wydajności (tests/e2e/perf.mjs).
-- [ ] Instalacja testowa (per user, /S), sprawdzenie rejestru, uruchomienie zainstalowanej wersji, deinstalacja.
-- [ ] docs/TESTING.md z wynikami, katalog release/.
+## Zakończone w etapie końcowym
+- [x] Porządek repozytorium (usunięte dane deweloperskie, instalator poza gitem, rozszerzony .gitignore).
+- [x] Nowe E2E: A5 (anulowanie/Zapisz jako/nadpisanie), F3 (zasoby wyłącznie lokalne, fonty). 26/26 PASS na release i na wersji zainstalowanej.
+- [x] Emulacja skalowania 125%/150%, instalacja/deinstalacja z weryfikacją rejestru, aktualny instalator w release/.
+
+## Pozostałe (wymagają ingerencji w system lub ręcznej akcji)
+- Test przy fizycznie odłączonej sieci, systemowe skalowanie Windows, instalacja na systemie bez WebView2.
 
 ## Decyzje techniczne
 - Własny renderer mdast→DOM (mapa źródłowa, brak innerHTML); parsowanie w Web Workerze z fallbackiem na wątek główny (Vite dev wstrzykuje klienta HMR do workera).

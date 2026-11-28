@@ -7,7 +7,7 @@ import { getApp } from "../state/store";
 import { runCommand } from "./commands";
 import { previewState } from "../ui/PreviewPane";
 import { syncSuppressed } from "./nav";
-import { openFile, openFolder, saveDoc } from "../docs/documents";
+import { enableTestSaveDialog, openFile, openFolder, saveDoc, testSaveDialogAnswers } from "../docs/documents";
 import { syncHighlightField } from "../editor/setup";
 
 declare global {
@@ -47,6 +47,7 @@ function findInPreview(text: string, nth: number): Range | null {
 }
 
 export function installTestHooks(): void {
+  enableTestSaveDialog();
   window.__MDE__ = {
     state: () => {
       const s = getApp();
@@ -132,6 +133,15 @@ export function installTestHooks(): void {
     },
     openFile: (p: string) => openFile(p),
     openFolder: (p: string) => openFolder(p),
+    /** Queues the answer of the next Save As dialog (path or null = cancel). */
+    queueSaveDialog: (answer: string | null) => {
+      testSaveDialogAnswers.push(answer);
+      return true;
+    },
+    saveAs: () => {
+      const id = getApp().activeId;
+      return id ? saveDoc(id, { as: true }) : false;
+    },
     save: () => {
       const id = getApp().activeId;
       return id ? saveDoc(id) : false;

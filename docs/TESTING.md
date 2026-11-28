@@ -8,7 +8,7 @@
 npm test                      # Vitest (73 testy: mapowanie zaznaczeń, komendy, ustawienia, URL, render)
 npm run test:rust             # cargo test (16 testów: zapis, kodowania, konflikty, blokady, junction, mdasset)
 npm run testdata              # dane wydajnościowe w test-data/generated
-node tests/e2e/run.mjs        # 24 scenariusze WebDriver na prawdziwej aplikacji (MDE_EXE = inny exe)
+node tests/e2e/run.mjs        # 26 scenariuszy WebDriver na prawdziwej aplikacji (MDE_EXE = inny exe)
 node tests/e2e/perf.mjs       # pomiary wydajności
 node tests/e2e/screens.mjs    # zrzuty do kontroli wizualnej
 ```
@@ -20,8 +20,8 @@ E2E wymaga `tauri-driver` (`cargo install tauri-driver`) i `msedgedriver.exe` w 
 |---|---|
 | Vitest (jednostkowe/integracyjne, jsdom) | **73/73 PASS** |
 | cargo test | **16/16 PASS** |
-| E2E na buildzie release (`target/release`) | **24/24 PASS** |
-| E2E na aplikacji zainstalowanej instalatorem | **24/24 PASS** |
+| E2E na buildzie release (`target/release`) | **26/26 PASS** |
+| E2E na aplikacji zainstalowanej instalatorem z `release/` | **26/26 PASS** |
 
 ## Powiązanie wymagań z testami
 
@@ -31,7 +31,7 @@ E2E wymaga `tauri-driver` (`cargo install tauri-driver`) i `msedgedriver.exe` w 
 | A: zakładki, gwiazdka, cofanie po przełączeniu, znikanie gwiazdki, duplikat wielkości liter | E2E A2 | PASS |
 | A: zamykanie niezapisanych (Zapisz/Nie zapisuj/Anuluj), zapisz wszystko | E2E A3 | PASS |
 | A: błędy zapisu, tylko do odczytu, plik zablokowany | E2E A4, Rust readonly/locked/missing_directory | PASS |
-| A: anulowanie wyboru lokalizacji (Save As) | logika w kodzie; natywny dialog nieobsługiwany przez WebDriver | NOT RUN |
+| A: nowy dokument bez ścieżki, anulowanie wyboru lokalizacji (dokument zostaje otwarty), Zapisz jako, nadpisanie istniejącego pliku | E2E A5 – odpowiedź natywnego okna podstawiana w trybie testowym (WebDriver nie steruje natywnymi oknami Windows); sam natywny dialog nie był klikany automatycznie | PASS |
 | B: odświeżanie, zastąpienie pliku | E2E B1 | PASS |
 | B: konflikt, brak cichego nadpisania, ponowna zgoda | E2E B2, Rust conflict_detected | PASS |
 | B: usunięcie / zmiana nazwy poza aplikacją | E2E B3 | PASS |
@@ -51,14 +51,16 @@ E2E wymaga `tauri-driver` (`cargo install tauri-driver`) i `msedgedriver.exe` w 
 | E: przywracanie sesji | E2E E2 | PASS |
 | E: skróty i kontekst pól tekstowych | E2E E3 | PASS |
 | E: kontrola wizualna | zrzuty `tests/e2e/screens.mjs`; poprawiono 4 usterki | PASS (ręcznie) |
-| E: skalowanie 125% / 150% | wymaga zmiany ustawień ekranu użytkownika | BLOCKED |
+| E: skalowanie 125% / 150% | emulacja WebView2 `--force-device-scale-factor=1.25/1.5` + zrzuty okna (`tests/e2e/.work/screens/scale-*.png`): układ, pasek narzędzi, zakładki i pasek stanu poprawne. Zmiana systemowego skalowania Windows nie była wykonywana (ingerencja w ustawienia użytkownika) | PASS (emulacja) |
 | F: skrypty, aktywny HTML, schematy URL, brak żądań sieciowych, brak API Tauri | E2E F1, Vitest url policy | PASS |
 | F: obrazy lokalne poza obszarem, ../, junction | E2E F2, Rust asset_resolution_* | PASS |
-| F: działanie bez internetu | brak żądań sieciowych (F1), fonty lokalne; fizyczne odłączenie sieci nie wykonane | NOT RUN |
+| F: brak zasobów z CDN, lokalne fonty | E2E F3 – wszystkie zasoby z tauri.localhost/ipc/mdasset, Inter i JetBrains Mono załadowane z aplikacji; backend nie zawiera klienta HTTP | PASS |
+| F: działanie przy fizycznie odłączonej sieci | wymagałoby wyłączenia karty sieciowej (uprawnienia administratora, ingerencja w system) | NOT RUN |
 | G: build produkcyjny, instalator | `tauri build` → NSIS 4,15 MB | PASS |
-| G: instalacja, uruchomienie zainstalowanej wersji | instalacja `/S` (per user), E2E 24/24 na zainstalowanym exe | PASS |
+| G: instalacja, uruchomienie zainstalowanej wersji | instalacja `/S` (per user), E2E 26/26 na zainstalowanym exe | PASS |
 | G: rejestracja .md bez zmiany domyślnej | rejestr przed/po: domyślny program bez zmian, wpis OpenWithProgids dodany | PASS |
-| G: otwieranie z Eksploratora (komenda ProgID), spacje i polskie znaki, istniejące okno, przywracanie z minimalizacji | test ręczny skryptem PowerShell + E2E G1 | PASS |
+| G: otwieranie z Eksploratora (komenda ProgID zarejestrowana przez instalator), spacje i polskie znaki, istniejące okno, przywracanie z minimalizacji | uruchomienie komendy z rejestru (jak Eksplorator) + E2E G1 | PASS |
+| G: zainstalowany plik exe | identyczny rozmiar i wersja co build; skrót do menu Start; wpis deinstalacji | PASS |
 | G: zakończenie procesu po zamknięciu | E2E G1, test ręczny | PASS |
 | G: deinstalacja | `uninstall.exe /S` – pliki, skróty, klucze usunięte | PASS |
 | G: instalacja brakującego WebView2 | WebView2 obecny w systemie; nie można go odinstalować | BLOCKED |
@@ -82,4 +84,6 @@ Metoda: pomiary w działającej aplikacji przez WebDriver (`performance.now()`),
 ## Ograniczenia testów
 
 - msedgedriver nie przekazuje argumentów wiersza poleceń aplikacjom WebView2 – w E2E pliki otwierane są hakiem testowym (ta sama funkcja co CLI); obsługa argumentów sprawdzona testem Rust, G1 i ręcznie.
-- Natywne okna Windows (Otwórz/Zapisz jako) nie są dostępne dla WebDriver.
+- Natywne okna Windows (Otwórz/Zapisz jako) nie są dostępne dla WebDriver; w trybie testowym (`MDE_TEST=1`) ich odpowiedź jest podstawiana, a reszta ścieżki zapisu działa bez zmian.
+- Instalator w trybie cichym (`/S`) tworzy też skrót na pulpicie; w trybie graficznym jest to pole wyboru na ostatniej stronie.
+- Tauri wpisuje do instalowanego pliku exe znacznik typu paczki, dlatego jego skrót SHA różni się od `target/release` (rozmiar i wersja identyczne).

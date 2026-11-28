@@ -2,7 +2,7 @@
 
 ## 1.0.0 — 2026-11-28
 
-Pierwsze wydanie.
+Pierwsze wydanie. Instalator w `release/` zawiera wszystkie poprawki z testów (m.in. ikony drzewa, widoczność zaznaczenia, warstwy menu/okien, rejestracja .md bez zmiany programu domyślnego, polskie komunikaty instalatora).
 
 ### Dodano
 - Edytor Markdown (CodeMirror 6): kolorowanie składni i bloków kodu, wyszukiwanie/zamiana, cofanie/ponawianie, zawijanie i numery wierszy, kontynuacja list, wcięcia, konfigurowalna typografia.

@@ -231,6 +231,46 @@ test("A4", "Dokumenty", "Błąd zapisu: plik tylko do odczytu i plik zablokowany
   }
 });
 
+test("A5", "Dokumenty", "Nowy dokument: anulowanie wyboru lokalizacji pozostawia go otwartym; zapis; Zapisz jako (także na istniejący plik)", async () => {
+  const dir = fixtureDir("A5");
+  const target = join(dir, "nowy dokument ąę.md");
+  const other = join(dir, "istniejący.md");
+  writeFileSync(other, "stara treść\n");
+  const { app } = await launch("A5", { dir });
+  try {
+    await app.hook("run", "file.new");
+    await app.hook("typeText", "Treść nowego dokumentu\n");
+    // The native dialog is replaced by a queued answer in test mode: null = user cancelled.
+    await app.hook("queueSaveDialog", null);
+    eq(await app.hook("save"), false, "zapis po anulowaniu");
+    let st = await app.state();
+    eq(st.docs.length, 1, "dokument pozostaje otwarty");
+    eq([st.docs[0].path, st.docs[0].dirty, st.docs[0].name], [null, true, "Bez tytułu 1"], "stan po anulowaniu");
+    eq(await app.hook("text"), "Treść nowego dokumentu\n", "treść zachowana");
+    await app.hook("queueSaveDialog", target);
+    eq(await app.hook("save"), true, "zapis nowego dokumentu");
+    st = await app.state();
+    eq([st.docs[0].name, st.docs[0].dirty], ["nowy dokument ąę.md", false], "po zapisie");
+    eq(readFileSync(target, "utf8"), "Treść nowego dokumentu\r\n", "plik (CRLF – domyślne dla nowych dokumentów w Windows)");
+    // Save As onto an existing file (the native dialog confirms overwriting).
+    await app.hook("typeText", "dopisek");
+    await app.hook("queueSaveDialog", other);
+    eq(await app.hook("saveAs"), true, "zapisz jako");
+    st = await app.state();
+    eq(st.docs[0].name, "istniejący.md", "zakładka wskazuje nową lokalizację");
+    eq(readFileSync(other, "utf8"), "Treść nowego dokumentu\r\ndopisek", "nadpisany plik docelowy");
+    eq(readFileSync(target, "utf8"), "Treść nowego dokumentu\r\n", "poprzedni plik bez zmian");
+    // Cancelled Save As on a saved document: nothing changes.
+    await app.hook("typeText", "!");
+    await app.hook("queueSaveDialog", null);
+    eq(await app.hook("saveAs"), false, "anulowane zapisz jako");
+    st = await app.state();
+    eq([st.docs[0].name, st.docs[0].dirty], ["istniejący.md", true], "stan po anulowanym zapisz jako");
+  } finally {
+    await app.stop(true);
+  }
+});
+
 // ------------------------------------------------------------------------------- B
 
 test("B1", "Zmiany zewnętrzne", "Niezmodyfikowany dokument odświeża się po zapisie/zastąpieniu przez inny program", async () => {
@@ -884,6 +924,30 @@ test("F2", "Bezpieczeństwo", "Lokalne obrazy: dozwolone w folderze dokumentu, b
     eq(r, ["ok:true", "zly:false", "abs:false"], "dostęp do obrazów");
     const status = await app.execAsync(`const cb=arguments[arguments.length-1]; fetch('http://mdasset.localhost/' + encodeURIComponent(arguments[0])).then(r=>cb(r.status), e=>cb('err:'+e))`, join(dir, "..", "..", "..", "..", "package.json"));
     assert(status === 403 || String(status).startsWith("err"), `dostęp do pliku spoza obszaru: ${status}`);
+  } finally {
+    await app.stop(true);
+  }
+});
+
+test("F3", "Bezpieczeństwo", "Praca lokalna: wszystkie zasoby z aplikacji (bez CDN), dołączone fonty Inter i JetBrains Mono w użyciu", async () => {
+  const dir = fixtureDir("F3");
+  const p = join(dir, "doc.md");
+  writeFileSync(p, SAMPLE + "\n![zdalny](https://example.com/a.png)\n");
+  const { app } = await launch("F3", { dir, args: [p] });
+  try {
+    await waitRendered(app);
+    await app.hook("run", "app.settings");
+    await sleep(800);
+    const r = await app.execAsync(`const cb = arguments[0];
+      document.fonts.ready.then(() => {
+        const hosts = performance.getEntriesByType('resource').map(e => { try { return new URL(e.name).host || new URL(e.name).protocol; } catch { return e.name.slice(0, 20); } });
+        const fonts = [...document.fonts].filter(f => f.status === 'loaded').map(f => f.family.replace(/"/g, ''));
+        cb({ hosts: [...new Set(hosts)], fonts: [...new Set(fonts)], inter: document.fonts.check('13px Inter'), mono: document.fonts.check('14px "JetBrains Mono"') });
+      });`);
+    const foreign = r.hosts.filter((h) => !["tauri.localhost", "ipc.localhost", "mdasset.localhost", "data:", "blob:"].includes(h));
+    eq(foreign, [], "zasoby spoza aplikacji");
+    assert(r.fonts.includes("Inter") && r.fonts.includes("JetBrains Mono"), `fonty: ${JSON.stringify(r.fonts)}`);
+    assert(r.inter && r.mono, "fonty dostępne lokalnie");
   } finally {
     await app.stop(true);
   }

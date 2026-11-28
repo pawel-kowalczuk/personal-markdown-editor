@@ -447,10 +447,6 @@ pub fn run() {
 
             let cwd = std::env::current_dir().unwrap_or_default();
             let args: Vec<String> = std::env::args().skip(1).collect();
-            if test_mode() {
-                let _ = std::fs::write(data_dir(&handle).join("argv.txt"), args.join("
-"));
-            }
             deliver_paths(&handle, collect_paths(&args, &cwd));
 
             let win = WebviewWindowBuilder::new(app, MAIN, WebviewUrl::App("index.html".into()))

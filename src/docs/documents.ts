@@ -260,7 +260,18 @@ export function moveTab(id: string, toIndex: number): void {
 // ---------------------------------------------------------------------------------------
 // Saving
 
+/**
+ * Answers for the Save As dialog queued by automated tests (installed only in test mode,
+ * see app/testHooks.ts). Native dialogs cannot be driven by WebDriver; `null` = cancel.
+ */
+export const testSaveDialogAnswers: (string | null)[] = [];
+let testMode = false;
+export function enableTestSaveDialog(): void {
+  testMode = true;
+}
+
 async function chooseSavePath(meta: DocMeta): Promise<string | null> {
+  if (testMode && testSaveDialogAnswers.length) return testSaveDialogAnswers.shift() ?? null;
   const ws = getApp().workspace;
   const base = meta.path ? dirname(meta.path) : ws;
   const name = meta.path ? meta.name : `${meta.name.replace(/[\\/:*?"<>|]/g, "")}.md`;

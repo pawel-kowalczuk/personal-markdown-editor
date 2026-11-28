@@ -5,3 +5,9 @@ src-tauri/gen/
 test-data/generated/
 tests/e2e/.work/
 *.log
+# local app data used during development/tests
+.appdata*/
+test-data/.appdata*/
+# built installers (artifacts; see release/VERSION.txt for the checksum)
+release/*.exe
+.rtest/
