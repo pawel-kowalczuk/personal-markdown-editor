@@ -65,7 +65,7 @@ Rodzaje testów są rozdzielone; wynik dotyczy wyłącznie wymienionego zestawu.
 | 6 | 46183605861 | E2E: C4, grupy D i E | 4 min 18 s | 19/19 PASS |
 | 7 | 46184117103 | **pełny – wydanie 1.0.7** | 13 min 32 s | 95 + 17 + **34/34** + DMG PASS |
 
-Łącznie 7 uruchomień, ok. 42 min czasu zadań (rozliczane z zaokrągleniem w górę do pełnych minut na zadanie: ok. 46 min macOS ≈ 2,85 USD z 12 USD miesięcznie wliczonych w GitHub Free według cennika 0,062 USD/min). Konto bez metody płatności – po wyczerpaniu limitu zadania są blokowane, bez opłat. Dokładnego zużycia nie udało się odczytać przez API (`/settings/billing/usage` zwraca 400/403 dla tokenu GitHub CLI) – wartości są wyliczone z czasów zadań.
+Łącznie 7 uruchomień, ok. 42 min czasu zadań (rozliczane z zaokrągleniem w górę do pełnych minut na zadanie: ok. 46 min macOS). Repozytorium było wtedy prywatne; dokładnego zużycia nie udało się odczytać przez API (`/settings/billing/usage` zwraca 400/403 dla tokenu GitHub CLI) – wartości są wyliczone z czasów zadań. Od 2026-11-29 repozytorium jest publiczne, a standardowe runnery są dla niego bezpłatne.
 
 **Błędy wykryte i poprawione podczas testów macOS:** okno pojawiało się dopiero po ok. 4 s (WKWebView nie wykonuje `requestAnimationFrame` dla niepokazanego okna); zmiana nazwy pliku przez inny program nie była rozpoznawana (FSEvents bez par From/To); przy pliku z blokadą Findera pozostawał plik tymczasowy (dziedziczył flagę `uchg`).
 
@@ -77,7 +77,7 @@ Rodzaje testów są rozdzielone; wynik dotyczy wyłącznie wymienionego zestawu.
 | cargo test | **16/16 PASS** |
 | E2E na buildzie release 1.0.6 (`target/release`) | **31/31 PASS** |
 | E2E na aplikacji zaktualizowanej z 1.0.1 do 1.0.2 instalatorem z `release/` | **29/29 PASS** |
-| Aktualizacja 1.0.0 → 1.0.1, 1.0.1 → 1.0.2 oraz 1.0.2 → 1.0.3 na rzeczywistej instalacji (stan przed/po + wczytanie kopii danych) | **PASS** (szczegóły niżej) |
+| Aktualizacja 1.0.0 → 1.0.1, 1.0.1 → 1.0.2 oraz 1.0.2 → 1.0.3 na istniejącej instalacji (stan przed/po + wczytanie kopii danych) | **PASS** (szczegóły niżej) |
 
 ## Powiązanie wymagań z testami
 
@@ -151,7 +151,7 @@ Metoda: pomiary w działającej aplikacji przez WebDriver (`performance.now()`),
 - Instalator w trybie cichym (`/S`) tworzy też skrót na pulpicie; w trybie graficznym jest to pole wyboru na ostatniej stronie.
 - Tauri wpisuje do instalowanego pliku exe znacznik typu paczki, dlatego jego skrót SHA różni się od `target/release` (rozmiar i wersja identyczne).
 
-## Aktualizacja 1.0.0 → 1.0.1 (rzeczywista instalacja użytkownika)
+## Aktualizacja 1.0.0 → 1.0.1 (istniejąca instalacja)
 
 Procedura: zrzut stanu (`scripts/upgrade-snapshot.ps1`) przed i po cichej instalacji `setup.exe /S` wersji 1.0.1 na istniejącej instalacji 1.0.0 (aplikacja zamknięta). Dane użytkownika nie były modyfikowane przez test – funkcjonalne sprawdzenie wczytania ustawień i sesji wykonano na ich kopii (`tests/e2e/upgrade-check.mjs`).
 
@@ -160,7 +160,7 @@ Procedura: zrzut stanu (`scripts/upgrade-snapshot.ps1`) przed i po cichej instal
 | Wersja pliku exe / wpis deinstalacji | 1.0.0 / 1 wpis | 1.0.1 / 1 wpis | PASS |
 | `settings.json`, `session.json` (SHA-256), kopie robocze | — | identyczne | PASS |
 | Stan okna (`.window-state.json`) | — | identyczny | PASS |
-| `.md`: wartość domyślna HKCU, UserChoice (Markdown Monster) | — | bez zmian | PASS |
+| `.md`: wartość domyślna HKCU, UserChoice (program domyślny wybrany wcześniej) | — | bez zmian | PASS |
 | `OpenWithProgids` (.md, .markdown), ProgID i komenda otwierania, wpis `Applications` | — | identyczne | PASS |
 | Skrót w menu Start | jest | jest | PASS |
 | Skrót na pulpicie | brak | tryb cichy NSIS zawsze go tworzy → usunięty po teście (w trybie graficznym jest to pole wyboru) | uwaga |
@@ -168,11 +168,11 @@ Procedura: zrzut stanu (`scripts/upgrade-snapshot.ps1`) przed i po cichej instal
 | 1.0.1 przywraca sesję 1.0.0 (3/3 zakładki, aktywna zakładka, brak zmian w dokumentach) | — | zgodne | PASS |
 | Czas instalacji aktualizacji | — | 1,6 s | — |
 
-## Aktualizacja 1.0.1 → 1.0.2 (rzeczywista instalacja użytkownika)
+## Aktualizacja 1.0.1 → 1.0.2 (istniejąca instalacja)
 
 Ta sama procedura co dla 1.0.1. Wynik: wersja exe i wpisu deinstalacji 1.0.1 → 1.0.2; `settings.json`, `session.json`, kopie robocze i `.window-state.json` identyczne (SHA-256); wartość domyślna `.md`, UserChoice, `OpenWithProgids`, ProgID, wpis `Applications` – bez zmian; skrót w menu Start zachowany; skrót na pulpicie utworzony przez tryb cichy usunięty (nie istniał wcześniej). Wersja 1.0.2 wczytuje ustawienia 1.0.1 – w tym zapisane wcześniej zmiany kolorów motywu Deep Dark jako zmiany motywu wbudowanego – oraz przywraca sesję (3/3 zakładki, aktywna zakładka). E2E na zaktualizowanej instalacji: 29/29 PASS.
 
-## Aktualizacja 1.0.2 → 1.0.3 (rzeczywista instalacja użytkownika)
+## Aktualizacja 1.0.2 → 1.0.3 (istniejąca instalacja)
 
 Ta sama procedura. Wynik: wersja exe i wpisu deinstalacji 1.0.2 → 1.0.3; dane użytkownika, stan okna, wartość domyślna `.md`, UserChoice, `OpenWithProgids`, ProgID i wpis `Applications` – bez zmian; skrót w menu Start zachowany; skrót na pulpicie z trybu cichego usunięty (nie istniał wcześniej). Wersja 1.0.3 wczytuje ustawienia (motyw, zmiany kolorów, czcionki, układ, synchronizacje, ostatnie pliki) i przywraca sesję (1/1 zakładka, aktywna zakładka) z kopii danych – wszystkie sprawdzenia PASS.
 

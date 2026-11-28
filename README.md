@@ -27,7 +27,7 @@ Wersja: **1.0.8** · Instalatory: [`release/windows/`](release/windows/), [`rele
 3. Jeśli w systemie brakuje Microsoft Edge WebView2 (Windows 11 i aktualny Windows 10 mają go wbudowanego), instalator pobierze go z serwerów Microsoft — tylko w tym przypadku potrzebny jest internet.
 4. Na ostatniej stronie instalatora można zaznaczyć utworzenie skrótu na pulpicie.
 
-**Podpis cyfrowy:** instalator nie jest podpisany certyfikatem (projekt prywatny, bez płatnego certyfikatu). Windows SmartScreen może wyświetlić ostrzeżenie „System Windows ochronił ten komputer”. Jeśli instalator pochodzi z zaufanego źródła (Twojej kompilacji), wybierz „Więcej informacji” → „Uruchom mimo to”. Nie wyłączaj SmartScreen ani innych zabezpieczeń systemu.
+**Podpis cyfrowy:** instalator nie jest podpisany certyfikatem (projekt niekomercyjny, bez płatnego certyfikatu). Windows SmartScreen może wyświetlić ostrzeżenie „System Windows ochronił ten komputer”. Jeśli instalator pochodzi z zaufanego źródła (Twojej kompilacji), wybierz „Więcej informacji” → „Uruchom mimo to”. Nie wyłączaj SmartScreen ani innych zabezpieczeń systemu.
 
 Odinstalowanie: *Ustawienia → Aplikacje → Markdown editor by Paweł Kowalczuk → Odinstaluj* (lub skrót „Uninstall” w menu Start). Ustawienia i kopie robocze pozostają w `%LOCALAPPDATA%\pl.pawelkowalczuk.markdowneditor` — można je usunąć ręcznie.
 

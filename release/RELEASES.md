@@ -5,7 +5,7 @@ Wszystkie gotowe instalatory są przechowywane lokalnie według platformy, bez u
 - `release/windows/` – instalatory Windows 10/11 x64 (NSIS, `.exe`),
 - `release/macos/` – instalatory macOS (`.dmg`).
 
-Każda ukończona wersja jest też archiwizowana w **GitHub Releases** prywatnego repozytorium (tag `v<wersja>` na commicie, z którego zbudowano instalator; opis zmian z `CHANGELOG.md` i suma SHA-256 każdego instalatora). Gdy wydanie danej wersji już istnieje, instalator drugiej platformy jest do niego dołączany. Publikacja: `node scripts/publish-release.mjs <wersja> <windows|macos> <plik>` (zasady: `AGENTS.md`). Najnowsza wersja jest opisana w `VERSION.txt`.
+Każda ukończona wersja jest też archiwizowana w **GitHub Releases** publicznego repozytorium ([pobieranie bez logowania](https://github.com/pawel-kowalczuk/personal-markdown-editor/releases)) (tag `v<wersja>` na commicie, z którego zbudowano instalator; opis zmian z `CHANGELOG.md` i suma SHA-256 każdego instalatora). Gdy wydanie danej wersji już istnieje, instalator drugiej platformy jest do niego dołączany. Publikacja: `node scripts/publish-release.mjs <wersja> <windows|macos> <plik>` (zasady: `AGENTS.md`). Najnowsza wersja jest opisana w `VERSION.txt`.
 
 Instalatory nie są podpisane cyfrowo (Windows SmartScreen może wyświetlić ostrzeżenie). Instalacja nowszej wersji na istniejącej zachowuje ustawienia, sesję, kopie robocze i skojarzenia plików. Od wersji 1.0.5 instalator po wykryciu wcześniejszej wersji pokazuje ekran „Aktualizacja” z przyciskiem „Aktualizuj” i zachowuje dotychczasowy folder instalacji (starsze instalatory pytały o odinstalowanie i folder).
 

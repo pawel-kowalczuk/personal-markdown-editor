@@ -24,17 +24,13 @@ Wersja macOS: Apple Silicon (ARM64, `aarch64-apple-darwin`), najnowszy stabilny 
 
 `tauri.macos.conf.json` jest łączony z `tauri.conf.json` tylko przy budowaniu na macOS – nie wpływa na wersję Windows.
 
-## 2. Limit GitHub Actions (sprawdź PRZED uruchomieniem)
+## 2. Koszty GitHub Actions
 
-Repozytorium jest prywatne: minuty macOS zużywają bezpłatny limit konta (macOS ma wyższą stawkę niż Linux/Windows). Po wyczerpaniu limitu, na koncie bez metody płatności, zadania są blokowane; na koncie z metodą płatności dalsze minuty byłyby płatne – wtedy konieczny jest budżet 0 USD z blokadą.
+Repozytorium jest publiczne: standardowe runnery GitHub (w tym `macos-26`, `macos-15`, `xcode-27`) są dla publicznych repozytoriów bezpłatne. Nie używaj runnerów `-xlarge`/`-large` (zawsze płatne) ani płatnych usług. Mimo braku kosztów workflow uruchamiaj wyłącznie na wyraźne polecenie użytkownika i ograniczaj liczbę uruchomień (pole `e2e_filter`).
 
-```powershell
-& "C:\Program Files\GitHub CLI\gh.exe" api "users/pawel-kowalczuk/settings/billing/usage/summary" -H "X-GitHub-Api-Version: 2026-03-10"
-```
+Orientacyjny czas: pełne uruchomienie (E2E + DMG) ok. 13–14 min; wybrane testy E2E bez DMG 3–5 min. Środowisko `macos-26`: macOS 26.7.2, arm64, Apple M2 Pro (Virtual), ekran 1024×768.
 
-Stan na 2026-11-28: nawet z zakresem `user` endpointy rozliczeń zwracają dla tokenu GitHub CLI błąd 400/403, więc zużycia nie da się odczytać automatycznie. Użytkownik potwierdził (2026-11-28): konto **GitHub Free bez metody płatności** – po wyczerpaniu limitu zadania są blokowane, bez opłat. Jeżeli to się zmieni (dodana karta), przed uruchomieniem wymagany jest budżet Actions 0 USD z blokadą. W razie wątpliwości poproś użytkownika o sprawdzenie stron `github.com/settings/billing/usage` i `.../payment_information`. Jeżeli nie da się potwierdzić, że uruchomienie nie spowoduje kosztów – **nie uruchamiaj** workflow i poinformuj użytkownika. Nie używaj runnerów `-xlarge`/`-large` (zawsze płatne).
-
-Orientacyjny koszt: pełne uruchomienie (E2E + DMG) ok. 14 min z cache, ok. 13–14 min bez cache; uruchomienie tylko wybranych testów E2E bez DMG 3–5 min. Środowisko `macos-26`: macOS 26.7.2, arm64, Apple M2 Pro (Virtual), ekran 1024×768.
+Logi i artefakty publicznego repozytorium są widoczne publicznie – workflow nie korzysta z sekretów i nie może wypisywać danych prywatnych.
 
 ## 3. Uruchomienie workflow (wyłącznie ręcznie)
 

@@ -1,4 +1,5 @@
-// Publishes a finished installer in GitHub Releases (private repository only).
+// Publishes a finished installer in GitHub Releases of the PUBLIC repository
+// pawel-kowalczuk/personal-markdown-editor (installers are downloadable without signing in).
 //
 //   node scripts/publish-release.mjs <version> <windows|macos> <installer-file> [--commit <sha>]
 //
@@ -6,7 +7,8 @@
 //   section of that version and a SHA-256 table, or – when the release already exists –
 //   adds the installer of the other platform and its checksum to it.
 // - Never overwrites an existing asset or release; never builds anything.
-// - Refuses to run unless the GitHub repository is private.
+// - Refuses to run if the repository is not the expected one or its visibility differs from
+//   EXPECTED_VISIBILITY (a changed visibility must be a deliberate decision of the owner).
 // Requires GitHub CLI (gh) signed in to the repository owner.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -34,9 +36,13 @@ const tryGh = (args) => {
   }
 };
 
-// 1. Repository must stay private.
-const repo = JSON.parse(gh(["repo", "view", "--json", "nameWithOwner,isPrivate,visibility"]));
-if (!repo.isPrivate) throw new Error(`Repository ${repo.nameWithOwner} is ${repo.visibility}: publishing is allowed only for a private repository.`);
+// 1. Expected repository and visibility (public since 2026-11-29, by the owner's decision).
+const EXPECTED_REPO = "pawel-kowalczuk/personal-markdown-editor";
+const EXPECTED_VISIBILITY = "PUBLIC";
+const repo = JSON.parse(gh(["repo", "view", "--json", "nameWithOwner,visibility"]));
+if (repo.nameWithOwner !== EXPECTED_REPO) throw new Error(`Unexpected repository ${repo.nameWithOwner} (expected ${EXPECTED_REPO}).`);
+if (repo.visibility !== EXPECTED_VISIBILITY) throw new Error(`Repository is ${repo.visibility}, expected ${EXPECTED_VISIBILITY} – visibility is changed only by the owner; update EXPECTED_VISIBILITY and AGENTS.md together.`);
+// Release notes and assets are public: never upload anything except the installer and its checksum.
 
 // 2. Asset with a stable ASCII name (GitHub rewrites spaces and non-ASCII characters).
 const ext = installer.toLowerCase().endsWith(".dmg") ? ".dmg" : installer.toLowerCase().endsWith(".msi") ? ".msi" : ".exe";

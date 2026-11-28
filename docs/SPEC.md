@@ -1,6 +1,6 @@
 # Projekt: Markdown editor by Paweł Kowalczuk
 
-> Specyfikacja projektowa przekazana przez zleceniodawcę (2026-11-28). Dokument zachowany w niezmienionej treści jako punkt odniesienia do weryfikacji kompletności realizacji.
+> Specyfikacja projektowa przekazana przez zleceniodawcę (2026-11-28). Dokument zachowany jako punkt odniesienia do weryfikacji kompletności realizacji; przed upublicznieniem repozytorium zanonimizowano jedną wzmiankę o środowisku pracy (nazwę dotychczas używanego programu).
 
 ## 1. Cel i oczekiwany rezultat
 
@@ -11,7 +11,7 @@ Zaprojektuj, zaimplementuj, przetestuj i przygotuj do instalacji kompletną apli
 **Platforma:** Windows 10 i Windows 11, x64  
 **Przeznaczenie:** prywatny, codzienny użytek
 
-Aplikacja ma zastąpić obecnie wykorzystywany Markdown Monster, zachowując jego najbardziej przydatne funkcje, eliminując zbędne elementy oraz poprawiając komfort pracy.
+Aplikacja ma zastąpić obecnie wykorzystywany edytor Markdown, zachowując jego najbardziej przydatne funkcje, eliminując zbędne elementy oraz poprawiając komfort pracy.
 
 Głównym zastosowaniem będzie tworzenie, edytowanie i przeglądanie dokumentacji, notatek, specyfikacji projektowych oraz plików Markdown generowanych przez agentów AI.
 
