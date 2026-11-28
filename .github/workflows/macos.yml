@@ -57,6 +57,7 @@ jobs:
           echo "ImageOS=$ImageOS ImageVersion=$ImageVersion"
           rustc -V && cargo -V
           node -v
+          system_profiler SPDisplaysDataType | grep -E "Resolution|Display Type|Main Display" || true
 
       - uses: actions/setup-node@v5
         with:

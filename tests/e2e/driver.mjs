@@ -136,14 +136,6 @@ export class App {
       }
     }
     if (!up) throw new Error(`embedded WebDriver server did not start on port ${this.port}`);
-    // macOS does not let a process started from a background shell take focus; activate
-    // it through LaunchServices like a user click on the Dock icon (no Apple Event
-    // permissions needed). Without a key window document.hasFocus() is false.
-    if (IS_MAC && process.env.MDE_APP_BUNDLE) {
-      try {
-        execSync(`open -a "${process.env.MDE_APP_BUNDLE}"`, { timeout: 10000 });
-      } catch {}
-    }
     const res = await this.req("POST", "/session", { capabilities: { alwaysMatch: {} } });
     this.session = res.sessionId;
     for (let i = 0; i < 150; i++) {
@@ -151,8 +143,28 @@ export class App {
       if (ok) break;
       await sleep(100);
     }
+    // macOS does not let a process started from a background shell become the active app,
+    // so its window has no keyboard focus (document.hasFocus() is false). Activate it like a
+    // user would (LaunchServices; System Events as a fallback) and wait for focus.
+    if (IS_MAC) await this.activate();
     await sleep(400);
     return this;
+  }
+
+  async activate() {
+    const bundle = process.env.MDE_APP_BUNDLE;
+    const ways = [
+      () => bundle && execSync(`open -a "${bundle}"`, { timeout: 10000, stdio: "ignore" }),
+      () => execSync(`osascript -e 'tell application "System Events" to set frontmost of (first process whose unix id is ${this.proc.pid}) to true'`, { timeout: 15000, stdio: "ignore" }),
+    ];
+    for (let attempt = 0; attempt < 6; attempt++) {
+      if (await this.exec("return document.hasFocus() && document.visibilityState === 'visible'").catch(() => false)) return true;
+      try {
+        ways[attempt % 2]();
+      } catch {}
+      await sleep(500);
+    }
+    return false;
   }
 
   async req(method, path, body) {

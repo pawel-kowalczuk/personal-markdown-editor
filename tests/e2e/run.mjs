@@ -1126,9 +1126,16 @@ test("E6", "Ustawienia", "Kolory w trzech kolumnach bez przewijania przy standar
     await sleep(300);
     const layout = await app.exec(`const p=document.querySelector('.settings-page'); const g=document.querySelector('.color-grid');
       return { vw: innerWidth, vh: innerHeight, scroll: p.scrollHeight - p.clientHeight, cols: getComputedStyle(g).gridTemplateColumns.split(' ').length };`);
-    assert(layout.vw >= 1380 && layout.vh >= 850, `standardowy rozmiar okna: ${JSON.stringify(layout)}`);
-    eq(layout.cols, 3, "trzy kolumny");
-    assert(layout.scroll <= 1, `strona kolorów przewija się o ${layout.scroll}px (okno ${layout.vw}×${layout.vh})`);
+    // The standard window is 1400×900; a smaller screen (e.g. a 1024×768 CI runner) clamps it.
+    const fullSize = layout.vw >= 1380 && layout.vh >= 850;
+    if (fullSize) {
+      eq(layout.cols, 3, "trzy kolumny");
+      assert(layout.scroll <= 1, `strona kolorów przewija się o ${layout.scroll}px (okno ${layout.vw}×${layout.vh})`);
+    } else {
+      assert(layout.cols === (layout.vw <= 1150 ? 2 : 3), `kolumny przy oknie ${layout.vw}×${layout.vh}: ${layout.cols}`);
+      console.log(`
+    UWAGA E6: ekran mniejszy niż standardowe okno (${layout.vw}×${layout.vh}) – sprawdzono układ 2 kolumn bez wymogu braku przewijania`);
+    }
     // Default tooltip background is lighter than menus/dialogs and used by the tooltip.
     const [tip, menu] = [await cssVar("--tooltip-bg"), await cssVar("--menu-bg")];
     const lum = (h) => { const n = parseInt(h.slice(1, 7), 16); return 0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255); };
