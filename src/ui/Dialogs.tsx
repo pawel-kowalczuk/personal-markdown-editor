@@ -189,7 +189,7 @@ function FontField({ label, value, bundled, system, onChange }: { label: string;
   );
 }
 
-function ColorRow({ themeId, k, label, value, isDefault }: { themeId: string; k: keyof Palette; label: string; value: string; isDefault: boolean }) {
+function ColorRow({ themeId, k, label, hint, value, isDefault }: { themeId: string; k: keyof Palette; label: string; hint: string; value: string; isDefault: boolean }) {
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
   const [text, setText] = useState(value);
   useEffect(() => setText(value), [value]);
@@ -201,7 +201,10 @@ function ColorRow({ themeId, k, label, value, isDefault }: { themeId: string; k:
         <span style={{ background: value }} />
       </button>
       <span className="name">
-        {label} {!isDefault && <span className="modified" title="Różni się od motywu bazowego">●</span>}
+        <span className="color-label" data-tip={hint} data-tip-wrap="">
+          {label}
+        </span>{" "}
+        {!isDefault && <span className="modified" data-tip="Kolor różni się od motywu bazowego">●</span>}
       </span>
       <input
         className={`input hex${valid ? "" : " invalid"}`}
@@ -319,10 +322,14 @@ function ColorsPage({ colorTheme, setColorTheme }: { colorTheme: string; setColo
       </div>
       {COLOR_GROUPS.map((g) => (
         <div key={g.title}>
-          <h3>{g.title}</h3>
+          <h3>
+            <span className="color-label" data-tip={g.hint} data-tip-wrap="">
+              {g.title}
+            </span>
+          </h3>
           <div className="color-grid">
             {g.fields.map((f) => (
-              <ColorRow key={f.key} themeId={colorTheme} k={f.key} label={f.label} value={pal[f.key]} isDefault={pal[f.key].toUpperCase() === DEFAULT_PALETTES[baseId][f.key].toUpperCase()} />
+              <ColorRow key={f.key} themeId={colorTheme} k={f.key} label={f.label} hint={f.hint} value={pal[f.key]} isDefault={pal[f.key].toUpperCase() === DEFAULT_PALETTES[baseId][f.key].toUpperCase()} />
             ))}
           </div>
         </div>

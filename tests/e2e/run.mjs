@@ -949,10 +949,8 @@ test("E4", "Ustawienia", "Motywy własne: zapis zmian przyciskiem, Zapisz jako n
   const disabled = (action) => app.exec(`return document.querySelector('[data-action=${action}]').disabled`);
   const dialog = async () => app.waitFor(async () => (await app.state()).dialogs.at(-1) ?? false, 3000);
   const setAccent = async (hex) => {
-    // Kolor akcentowy is the 9th field of the first group.
-    await app.exec("const i=document.querySelectorAll('.color-row input.hex')[8]; i.focus(); i.select();");
-    const els = await app.findAll(".color-row input.hex");
-    await app.sendKeys(els[8], hex);
+    await app.exec(`const i=document.querySelector('input[aria-label="Kolor akcentowy – HEX"]'); i.focus(); i.select();`);
+    await app.sendKeys(await app.find('input[aria-label="Kolor akcentowy – HEX"]'), hex);
     await sleep(200);
   };
   const openColors = async () => {

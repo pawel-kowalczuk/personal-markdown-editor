@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { normalizeSettings, themeList, themePalette, DEFAULT_SETTINGS } from "../../src/settings/settings";
-import { DEFAULT_PALETTES } from "../../src/settings/themes";
+import { COLOR_GROUPS, DEFAULT_PALETTES } from "../../src/settings/themes";
 import { getApp, setApp } from "../../src/state/store";
 import {
   deleteTheme,
@@ -33,6 +33,19 @@ function answerNextDialog(button: string) {
     }
   }, 1);
 }
+
+describe("colour groups", () => {
+  it("every palette colour appears exactly once, grouped by window area, with a hint", () => {
+    const keys = COLOR_GROUPS.flatMap((g) => g.fields.map((f) => f.key));
+    expect([...keys].sort()).toEqual(Object.keys(DEFAULT_PALETTES.deepDark).sort());
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(COLOR_GROUPS.map((g) => g.title)).toEqual(["Interfejs aplikacji", "Tekst i zaznaczenie", "Edytor", "Podgląd dokumentu", "Bloki kodu (edytor i podgląd)", "Komunikaty"]);
+    for (const g of COLOR_GROUPS) {
+      expect(g.hint.length).toBeGreaterThan(10);
+      for (const f of g.fields) expect(f.hint.length, f.key).toBeGreaterThan(10);
+    }
+  });
+});
 
 describe("settings model", () => {
   it("1.0.x settings stay valid; custom themes validated", () => {

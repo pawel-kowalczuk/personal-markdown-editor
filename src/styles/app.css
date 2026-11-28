@@ -1032,3 +1032,12 @@ input[type="checkbox"].check {
 .setting-row .input.theme-select {
   width: 260px;
 }
+
+.tooltip.wrap {
+  white-space: normal;
+  max-width: 340px;
+  line-height: 1.45;
+}
+.color-label {
+  cursor: help;
+}

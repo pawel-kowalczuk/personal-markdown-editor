@@ -163,77 +163,98 @@ export const DEFAULT_PALETTES: Record<ThemeId, Palette> = {
 export interface ColorField {
   key: keyof Palette;
   label: string;
+  /** Where the colour is used (shown as a tooltip on the colour name). */
+  hint: string;
 }
 
-export const COLOR_GROUPS: { title: string; fields: ColorField[] }[] = [
+export interface ColorGroup {
+  title: string;
+  /** Short description of the area (tooltip on the group title). */
+  hint: string;
+  fields: ColorField[];
+}
+
+/** Colour settings grouped by the area of the window where they are used. */
+export const COLOR_GROUPS: ColorGroup[] = [
   {
-    title: "Obszary i tekst",
+    title: "Interfejs aplikacji",
+    hint: "Menu, pasek narzędzi, zakładki, panel boczny, pasek stanu, okna i przyciski.",
     fields: [
-      { key: "uiBg", label: "Tło interfejsu" },
-      { key: "sidebarBg", label: "Panel boczny" },
-      { key: "editorBg", label: "Tło edytora" },
-      { key: "previewBg", label: "Tło podglądu" },
-      { key: "border", label: "Separatory" },
-      { key: "text", label: "Tekst" },
-      { key: "textMuted", label: "Tekst nieaktywny i ikony" },
-      { key: "textStrong", label: "Tekst wyróżniony" },
-      { key: "accent", label: "Kolor akcentowy" },
-      { key: "selection", label: "Zaznaczenie tekstu" },
-      { key: "syncHighlight", label: "Zaznaczenie synchronizowane" },
+      { key: "uiBg", label: "Tło interfejsu", hint: "Tło menu, paska narzędzi, paska zakładek i paska stanu." },
+      { key: "sidebarBg", label: "Panel boczny", hint: "Tło lewego panelu z drzewem plików i strukturą dokumentu." },
+      { key: "border", label: "Separatory i obramowania", hint: "Linie między panelami i paskami, obramowania pól, przycisków, okien, tabel i bloków kodu oraz linie pod nagłówkami w podglądzie." },
+      { key: "textMuted", label: "Tekst nieaktywny i ikony", hint: "Ikony paska narzędzi, nazwy nieaktywnych zakładek, opisy, podpisy pól, numery wierszy edytora i tekst paska stanu." },
+      { key: "accent", label: "Kolor akcentowy", hint: "Pasek nad aktywną zakładką, główne przyciski (np. „Zapisz”), zaznaczone pola wyboru i checkboxy, ramka elementu z fokusem, separator panelu podczas przeciągania, lewa krawędź cytatów w podglądzie." },
+      { key: "tabActive", label: "Aktywna zakładka", hint: "Tło zakładki aktualnie otwartego dokumentu." },
+      { key: "hover", label: "Element pod kursorem", hint: "Tło przycisku, pozycji menu, pliku w drzewie lub zakładki po najechaniu myszą." },
+      { key: "toolActive", label: "Element aktywny / zaznaczony", hint: "Tło włączonego narzędzia (np. synchronizacji), zaznaczonego pliku w drzewie, bieżącej sekcji w strukturze dokumentu i wybranej strony ustawień." },
+      { key: "inputBg", label: "Pola i przyciski", hint: "Tło pól tekstowych, list rozwijanych i zwykłych przycisków, także w panelu wyszukiwania edytora." },
+      { key: "menuBg", label: "Menu i okna", hint: "Tło rozwijanych menu, menu kontekstowych, okien dialogowych (np. Ustawienia), podpowiedzi i powiadomień." },
+      { key: "scrollbar", label: "Paski przewijania", hint: "Uchwyt pasków przewijania we wszystkich panelach." },
     ],
   },
   {
-    title: "Stany i elementy",
+    title: "Tekst i zaznaczenie",
+    hint: "Kolory wspólne dla interfejsu i edytora oraz zaznaczenia w obu panelach.",
     fields: [
-      { key: "tabActive", label: "Aktywna zakładka" },
-      { key: "hover", label: "Element pod kursorem" },
-      { key: "toolActive", label: "Aktywne narzędzie" },
-      { key: "inputBg", label: "Pola formularzy" },
-      { key: "menuBg", label: "Menu i okna" },
-      { key: "scrollbar", label: "Paski przewijania" },
-      { key: "activeLine", label: "Aktywny wiersz edytora" },
-      { key: "danger", label: "Błąd" },
-      { key: "warning", label: "Ostrzeżenie" },
-      { key: "success", label: "Sukces" },
-      { key: "info", label: "Informacja" },
+      { key: "text", label: "Tekst", hint: "Zwykły tekst interfejsu (menu, drzewo, okna) oraz tekst w edytorze. Tekst podglądu ustawia się osobno w grupie „Podgląd dokumentu”." },
+      { key: "textStrong", label: "Tekst wyróżniony", hint: "Nazwa aktywnej zakładki, tytuły okien, kursor tekstowy w edytorze oraz pogrubiony tekst w podglądzie." },
+      { key: "selection", label: "Zaznaczenie tekstu", hint: "Tło zwykłego zaznaczenia myszą lub klawiaturą w edytorze i w podglądzie." },
+      { key: "syncHighlight", label: "Zaznaczenie synchronizowane", hint: "Wyróżnienie w drugim panelu: zaznaczasz tekst w edytorze, a tym kolorem podświetla się ten sam fragment w podglądzie (i odwrotnie). Może być półprzezroczysty." },
     ],
   },
   {
-    title: "Podgląd",
+    title: "Edytor",
+    hint: "Środkowy panel z tekstem źródłowym Markdown.",
     fields: [
-      { key: "previewText", label: "Tekst podglądu" },
-      { key: "previewHeading", label: "Nagłówki" },
-      { key: "previewLink", label: "Linki" },
-      { key: "previewCodeBg", label: "Tło kodu" },
+      { key: "editorBg", label: "Tło edytora", hint: "Tło środkowego panelu z tekstem źródłowym." },
+      { key: "activeLine", label: "Aktywny wiersz", hint: "Delikatne podświetlenie wiersza, w którym stoi kursor (także przy numerze wiersza)." },
+      { key: "synHeading", label: "Nagłówki", hint: "Wiersze nagłówków: # Tytuł, ## Sekcja itd." },
+      { key: "synStrong", label: "Pogrubienie", hint: "Tekst między ** **." },
+      { key: "synEmphasis", label: "Kursywa", hint: "Tekst między * * lub _ _." },
+      { key: "synStrike", label: "Przekreślenie", hint: "Tekst między ~~ ~~." },
+      { key: "synLink", label: "Etykiety linków", hint: "Widoczny tekst linku w nawiasach kwadratowych: [etykieta](adres)." },
+      { key: "synUrl", label: "Adresy URL", hint: "Adres linku lub obrazu w nawiasach okrągłych: [etykieta](adres)." },
+      { key: "synCode", label: "Kod w tekście", hint: "Fragmenty w `pojedynczych` grawisach oraz treść bloków kodu (tam, gdzie nie działa kolorowanie składni z grupy „Bloki kodu”)." },
+      { key: "synQuote", label: "Cytaty", hint: "Wiersze cytatów zaczynające się od >." },
+      { key: "synList", label: "Znaczniki list", hint: "Znaki -, *, + i numery 1. na początku elementów listy." },
+      { key: "synMarker", label: "Znaczniki formatowania", hint: "Same znaki składni: # nagłówków, ** i * wokół wyróżnień, ``` bloków kodu, nawiasy linków, linie ---." },
     ],
   },
   {
-    title: "Składnia Markdown",
+    title: "Podgląd dokumentu",
+    hint: "Prawy panel z dokumentem sformatowanym tak, jak będzie wyglądał.",
     fields: [
-      { key: "synHeading", label: "Nagłówki" },
-      { key: "synStrong", label: "Pogrubienie" },
-      { key: "synEmphasis", label: "Kursywa" },
-      { key: "synStrike", label: "Przekreślenie" },
-      { key: "synLink", label: "Etykiety linków" },
-      { key: "synUrl", label: "Adresy URL" },
-      { key: "synCode", label: "Kod" },
-      { key: "synQuote", label: "Cytaty" },
-      { key: "synList", label: "Znaczniki list" },
-      { key: "synMarker", label: "Znaczniki formatowania" },
+      { key: "previewBg", label: "Tło podglądu", hint: "Tło prawego panelu z sformatowanym dokumentem." },
+      { key: "previewText", label: "Tekst", hint: "Zwykły tekst akapitów, list i tabel w podglądzie." },
+      { key: "previewHeading", label: "Nagłówki", hint: "Nagłówki H1–H6 w podglądzie." },
+      { key: "previewLink", label: "Linki", hint: "Klikalne linki w podglądzie." },
+      { key: "previewCodeBg", label: "Tło kodu i tabel", hint: "Tło bloków kodu, kodu w tekście, nagłówków tabel, cytatów i klawiszy <kbd> w podglądzie." },
     ],
   },
   {
-    title: "Kolorowanie kodu",
+    title: "Bloki kodu (edytor i podgląd)",
+    hint: "Kolorowanie kodu programów wstawionego w blokach ``` z podanym językiem – działa w edytorze i w podglądzie.",
     fields: [
-      { key: "synKeyword", label: "Słowa kluczowe" },
-      { key: "synString", label: "Ciągi znaków" },
-      { key: "synNumber", label: "Liczby" },
-      { key: "synComment", label: "Komentarze" },
-      { key: "synFunction", label: "Funkcje" },
-      { key: "synType", label: "Typy" },
-      { key: "synVariable", label: "Zmienne" },
-      { key: "synTag", label: "Znaczniki" },
-      { key: "synAttr", label: "Atrybuty" },
+      { key: "synKeyword", label: "Słowa kluczowe", hint: "Np. function, const, if, return, class." },
+      { key: "synString", label: "Ciągi znaków", hint: "Tekst w cudzysłowach: \"...\", '...'." },
+      { key: "synNumber", label: "Liczby", hint: "Liczby oraz wartości true, false, null." },
+      { key: "synComment", label: "Komentarze", hint: "Komentarze w kodzie, np. // komentarz, # komentarz." },
+      { key: "synFunction", label: "Funkcje", hint: "Nazwy funkcji i metod." },
+      { key: "synType", label: "Typy", hint: "Nazwy typów i klas." },
+      { key: "synVariable", label: "Zmienne", hint: "Nazwy zmiennych i właściwości." },
+      { key: "synTag", label: "Znaczniki", hint: "Nazwy znaczników HTML/XML, np. div, span." },
+      { key: "synAttr", label: "Atrybuty", hint: "Atrybuty znaczników HTML/XML, np. class, href." },
+    ],
+  },
+  {
+    title: "Komunikaty",
+    hint: "Kolory powiadomień i ostrzeżeń.",
+    fields: [
+      { key: "danger", label: "Błąd", hint: "Komunikaty o błędach, konflikt z plikiem na dysku, usunięty plik, przycisk „Usuń”." },
+      { key: "warning", label: "Ostrzeżenie", hint: "Status „Niezapisane zmiany”, pasek konfliktu, dopasowania wyszukiwania w edytorze, wyróżnienie <mark> w podglądzie." },
+      { key: "success", label: "Sukces", hint: "Powiadomienia o udanej operacji." },
+      { key: "info", label: "Informacja", hint: "Powiadomienia i paski informacyjne (np. o kodowaniu pliku lub odzyskanej kopii)." },
     ],
   },
 ];

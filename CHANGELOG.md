@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.3 — 2026-11-28
+
+### Zmieniono
+- Ustawienia → Kolory: kolory są pogrupowane według miejsc w oknie – **Interfejs aplikacji**, **Tekst i zaznaczenie** (wspólne), **Edytor** (dawniej „Składnia Markdown”, teraz razem z tłem edytora i aktywnym wierszem), **Podgląd dokumentu**, **Bloki kodu (edytor i podgląd)**, **Komunikaty**. Po najechaniu na nazwę koloru (i nazwę grupy) pojawia się podpowiedź z opisem, gdzie dokładnie kolor jest używany. Kilka nazw doprecyzowano (np. „Separatory i obramowania”, „Element aktywny / zaznaczony”, „Pola i przyciski”, „Tło kodu i tabel”). Kolory i zapisane motywy nie zmieniły się.
+
 ## 1.0.2 — 2026-11-28
 
 ### Dodano

@@ -30,7 +30,7 @@ export function Splitter({ onDrag, horizontal, onEnd }: { onDrag: (delta: number
 
 /** Global tooltip for elements with data-tip / data-kbd attributes. */
 export function Tooltip() {
-  const [tip, setTip] = useState<{ text: string; kbd: string; x: number; y: number } | null>(null);
+  const [tip, setTip] = useState<{ text: string; kbd: string; x: number; y: number; wrap: boolean } | null>(null);
   useEffect(() => {
     let timer: number | undefined;
     let current: HTMLElement | null = null;
@@ -43,7 +43,7 @@ export function Tooltip() {
       if (!el) return;
       timer = window.setTimeout(() => {
         const r = el.getBoundingClientRect();
-        setTip({ text: el.dataset.tip!, kbd: el.dataset.kbd ?? "", x: r.left, y: r.bottom + 6 });
+        setTip({ text: el.dataset.tip!, kbd: el.dataset.kbd ?? "", x: r.left, y: r.bottom + 6, wrap: el.dataset.tipWrap !== undefined });
       }, 450);
     };
     const hide = () => {
@@ -70,7 +70,7 @@ export function Tooltip() {
   }, [tip]);
   if (!tip) return null;
   return (
-    <div className="tooltip" ref={ref} style={{ left: x || tip.x, top: tip.y }} role="tooltip">
+    <div className={`tooltip${tip.wrap ? " wrap" : ""}`} ref={ref} style={{ left: x || tip.x, top: tip.y }} role="tooltip">
       {tip.text}
       {tip.kbd && <span className="kbd">{tip.kbd}</span>}
     </div>

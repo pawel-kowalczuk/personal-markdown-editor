@@ -1,11 +1,11 @@
 # Testy i wyniki
 
-Środowisko: Windows 10 Home 19045, i7-6700K (4C/8T), 32 GB RAM, WebView2 158.0.4370.45, skalowanie 100%. Data: 2026-11-28. Wersja: **1.0.2**.
+Środowisko: Windows 10 Home 19045, i7-6700K (4C/8T), 32 GB RAM, WebView2 158.0.4370.45, skalowanie 100%. Data: 2026-11-28. Wersja: **1.0.3**.
 
 ## Uruchamianie
 
 ```powershell
-npm test                      # Vitest (88 testów: mapowanie zaznaczeń, komendy, ustawienia, URL, render)
+npm test                      # Vitest (89 testów: mapowanie zaznaczeń, komendy, ustawienia, URL, render)
 npm run test:rust             # cargo test (16 testów: zapis, kodowania, konflikty, blokady, junction, mdasset)
 npm run testdata              # dane wydajnościowe w test-data/generated
 node tests/e2e/run.mjs        # 29 scenariuszy WebDriver na prawdziwej aplikacji (MDE_EXE = inny exe)
@@ -20,10 +20,10 @@ E2E wymaga `tauri-driver` (`cargo install tauri-driver`) i `msedgedriver.exe` w 
 
 | Zestaw | Wynik |
 |---|---|
-| Vitest (jednostkowe/integracyjne, jsdom) | **88/88 PASS** |
+| Vitest (jednostkowe/integracyjne, jsdom) | **89/89 PASS** |
 | cargo test | **16/16 PASS** |
-| E2E na buildzie release 1.0.2 (`target/release`) | **29/29 PASS** |
-| E2E na aplikacji zaktualizowanej z 1.0.1 do 1.0.2 instalatorem z `release/` | **29/29 PASS** |
+| E2E na buildzie release 1.0.3 (`target/release`) | **29/29 PASS** |
+| E2E na aplikacji zaktualizowanej z 1.0.1 do 1.0.2 instalatorem z `release/` (wersja 1.0.3 nie była instalowana na komputerze użytkownika) | **29/29 PASS** |
 | Aktualizacja 1.0.0 → 1.0.1 oraz 1.0.1 → 1.0.2 na rzeczywistej instalacji (stan przed/po + wczytanie kopii danych) | **PASS** (szczegóły niżej) |
 
 ## Powiązanie wymagań z testami
@@ -55,6 +55,7 @@ E2E wymaga `tauri-driver` (`cargo install tauri-driver`) i `msedgedriver.exe` w 
 | E: motywy, nadpisania per motyw, walidacja HEX, przywracanie, panele, trwałość | E2E E1 | PASS |
 | E: przywracanie sesji | E2E E2 | PASS |
 | E: skróty i kontekst pól tekstowych | E2E E3 | PASS |
+| E (1.0.3): grupy kolorów według miejsc w oknie, każdy kolor palety dokładnie raz, opis każdego koloru i grupy w podpowiedzi | Vitest „colour groups”, zrzuty `tests/e2e/screens-colors.mjs` (podpowiedzi wyświetlane po najechaniu myszą), E1/E4 | PASS |
 | E (1.0.2): kolory zapisywane przyciskiem „Zapisz zmiany” (podgląd na żywo bez zapisu), „Odrzuć zmiany”, „Zapisz jako nowy motyw” (źródło bez zmian, walidacja zajętej nazwy w oknie), edycja/zapis/zmiana nazwy/usunięcie motywu własnego, brak zmiany nazwy/usuwania dla Dark i Deep Dark, przywracanie domyślnych tylko dla wbudowanych, pytanie Zapisz/Odrzuć/Anuluj przy zamykaniu ustawień i przełączaniu motywu, motywy własne w menu, trwałość po restarcie, Inter na liście czcionek edytora i jego zastosowanie | E2E E4, E1 (zaktualizowany), Vitest themes (8 testów) | PASS |
 | E: kontrola wizualna | zrzuty `tests/e2e/screens.mjs`; poprawiono 4 usterki | PASS (ręcznie) |
 | E: skalowanie 125% / 150% | emulacja WebView2 `--force-device-scale-factor=1.25/1.5` + zrzuty okna (`tests/e2e/.work/screens/scale-*.png`): układ, pasek narzędzi, zakładki i pasek stanu poprawne. Zmiana systemowego skalowania Windows nie była wykonywana (ingerencja w ustawienia użytkownika) | PASS (emulacja) |

@@ -1,6 +1,6 @@
 # Dokumentacja techniczna
 
-Markdown editor by Paweł Kowalczuk 1.0.2 — Tauri 2 + React 19 + TypeScript + CodeMirror 6 + remark.
+Markdown editor by Paweł Kowalczuk 1.0.3 — Tauri 2 + React 19 + TypeScript + CodeMirror 6 + remark.
 Dokument opisuje architekturę na tyle, by kolejny programista lub agent mógł rozwijać projekt bez ponownej analizy całości.
 
 ## 1. Architektura
@@ -204,6 +204,7 @@ Ograniczenie: mechanizm minimalizuje, ale nie eliminuje całkowicie wyścigów z
 - Edycja kolorów nie zapisuje ustawień: zmiany trafiają do szkicu `themeDraft` w stanie aplikacji (`settings/themeEditor.ts`), który jest stosowany do zmiennych CSS na żywo, jeśli dotyczy aktywnego motywu. „Zapisz zmiany” zapisuje szkic w motywie, „Odrzuć zmiany” go usuwa, „Zapisz jako nowy motyw” tworzy motyw własny ze szkicu i porzuca szkic źródła (źródło bez zmian; nowy motyw staje się aktywny, jeśli źródło było aktywne).
 - `resolveUnsavedTheme()` pyta „Zapisz / Odrzuć / Anuluj”, gdy szkic różni się od zapisanej palety; używają go: zamykanie ustawień (przycisk, Esc), `switchTheme()` (ustawienia, menu Widok → Motyw, komendy) i zmiana edytowanego motywu na stronie Kolory.
 - Pozostałe ustawienia (czcionki, układ, edytor) zapisują się jak dotąd automatycznie.
+- Strona Kolory jest budowana z `COLOR_GROUPS` (`settings/themes.ts`): grupy według miejsc w oknie, a każde pole ma `hint` – opis użycia pokazywany jako podpowiedź (`data-tip` + `data-tip-wrap` – zawijana podpowiedź komponentu `Tooltip`). Test jednostkowy pilnuje, by każdy kolor palety wystąpił dokładnie raz i miał opis; przy dodawaniu koloru uzupełnij `hint` zgodnie z rzeczywistym użyciem w CSS.
 
 ## 14. Rozszerzanie — wskazówki
 

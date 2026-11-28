@@ -33,6 +33,9 @@ Specyfikacja: `docs/SPEC.md`. Aktualizowany po każdym istotnym etapie.
 - [x] Testy: 88 Vitest, 16 Rust, 29/29 E2E (release i aktualizacja 1.0.1 → 1.0.2).
 - [x] `release/` zawiera wszystkie wydania (1.0.0, 1.0.1, 1.0.2) + `RELEASES.md`.
 
+## Wersja 1.0.3
+- [x] Strona Kolory pogrupowana według miejsc w oknie, opisy kolorów w podpowiedziach. Testy: 89 Vitest, 16 Rust, 29/29 E2E (release).
+
 ## Pozostałe (wymagają ingerencji w system lub ręcznej akcji)
 - Test przy fizycznie odłączonej sieci, systemowe skalowanie Windows, instalacja na systemie bez WebView2.
 

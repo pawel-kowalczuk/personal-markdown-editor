@@ -2,7 +2,7 @@
 
 Lokalny, szybki edytor plików Markdown dla Windows 10/11 (x64) z podglądem na żywo i dwukierunkową synchronizacją zaznaczenia oraz przewijania. Działa bez internetu, kont i subskrypcji. Pracuje bezpośrednio na plikach `.md` na dysku — nie ma własnego formatu ani bazy danych.
 
-Wersja: **1.0.2** · Instalator: [`release/`](release/) · Dokumentacja techniczna: [`docs/TECHNICAL.md`](docs/TECHNICAL.md) · Testy: [`docs/TESTING.md`](docs/TESTING.md)
+Wersja: **1.0.3** · Instalator: [`release/`](release/) · Dokumentacja techniczna: [`docs/TECHNICAL.md`](docs/TECHNICAL.md) · Testy: [`docs/TESTING.md`](docs/TESTING.md)
 
 ## Funkcje
 
@@ -22,7 +22,7 @@ Wersja: **1.0.2** · Instalator: [`release/`](release/) · Dokumentacja technicz
 
 ## Instalacja
 
-1. Uruchom najnowszy instalator z `release/` (obecnie `Markdown editor by Paweł Kowalczuk_1.0.2_x64-setup.exe`; wszystkie wydania i ich sumy kontrolne: [`release/RELEASES.md`](release/RELEASES.md)). Aktualizacja wcześniejszej wersji: uruchom nowy instalator na istniejącej instalacji – ustawienia, sesja, kopie robocze i skojarzenia plików zostają zachowane.
+1. Uruchom najnowszy instalator z `release/` (obecnie `Markdown editor by Paweł Kowalczuk_1.0.3_x64-setup.exe`; wszystkie wydania i ich sumy kontrolne: [`release/RELEASES.md`](release/RELEASES.md)). Aktualizacja wcześniejszej wersji: uruchom nowy instalator na istniejącej instalacji – ustawienia, sesja, kopie robocze i skojarzenia plików zostają zachowane.
 2. Instalator nie wymaga uprawnień administratora (instalacja dla bieżącego użytkownika w `%LOCALAPPDATA%\Programs`).
 3. Jeśli w systemie brakuje Microsoft Edge WebView2 (Windows 11 i aktualny Windows 10 mają go wbudowanego), instalator pobierze go z serwerów Microsoft — tylko w tym przypadku potrzebny jest internet.
 4. Na ostatniej stronie instalatora można zaznaczyć utworzenie skrótu na pulpicie.
@@ -48,7 +48,7 @@ Alternatywnie: *Ustawienia → Aplikacje → Aplikacje domyślne → Wybierz dom
 - Zaznacz tekst w edytorze lub podglądzie — odpowiadający fragment wyróżni się w drugim panelu. Nowe zaznaczenie zastępuje poprzednie w obu panelach; kliknięcie w podglądzie usuwa wyróżnienia.
 - Konflikty zmian zewnętrznych pokazuje pasek nad edytorem; zamknięcie paska nie jest zgodą na nadpisanie pliku.
 - **Ustawienia** (Ctrl+,): motyw, kolory (kliknij próbkę lub wpisz HEX), czcionki, rozmiary, wysokość wiersza, zawijanie, numery wierszy, synchronizacje, przywracanie sesji.
-- **Motywy** (Ustawienia → Kolory): wybierz edytowany motyw, zmień kolory (zmiany aktywnego motywu widać od razu) i kliknij **Zapisz zmiany** albo **Odrzuć zmiany**. **Zapisz jako nowy motyw…** tworzy kopię pod własną nazwą, nie zmieniając motywu źródłowego. Motywy własne mają przyciski **Zmień nazwę…** i **Usuń motyw…**; wbudowane Dark i Deep Dark – **Przywróć domyślne kolory**. Przy zamykaniu ustawień lub zmianie motywu z niezapisanymi zmianami aplikacja zapyta: Zapisz / Odrzuć / Anuluj.
+- **Motywy** (Ustawienia → Kolory): kolory są pogrupowane według miejsc w oknie (Interfejs aplikacji, Tekst i zaznaczenie, Edytor, Podgląd dokumentu, Bloki kodu, Komunikaty); najechanie na nazwę koloru pokazuje, gdzie jest używany. Wybierz edytowany motyw, zmień kolory (zmiany aktywnego motywu widać od razu) i kliknij **Zapisz zmiany** albo **Odrzuć zmiany**. **Zapisz jako nowy motyw…** tworzy kopię pod własną nazwą, nie zmieniając motywu źródłowego. Motywy własne mają przyciski **Zmień nazwę…** i **Usuń motyw…**; wbudowane Dark i Deep Dark – **Przywróć domyślne kolory**. Przy zamykaniu ustawień lub zmianie motywu z niezapisanymi zmianami aplikacja zapyta: Zapisz / Odrzuć / Anuluj.
 
 ## Skróty klawiaturowe
 
