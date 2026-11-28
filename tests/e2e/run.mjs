@@ -1203,7 +1203,8 @@ test("E7", "Ustawienia", "Okno ustawień: wyśrodkowane wg strony „Kolory”, 
     // Drag by the title bar.
     const r0 = await rect();
     let r = await drag(r0.l + 200, r0.t + 16, -120, 60);
-    nearXY([r.l, r.t], [r0.l - 120, Math.min(r0.t + 60, r.H - r.h - 8)], "przesunięcie paskiem tytułu");
+    // Small windows: the dialog may already be near an edge, so the move is limited there.
+    nearXY([r.l, r.t], [Math.max(8, r0.l - 120), Math.min(r0.t + 60, r.H - r.h - 8)], "przesunięcie paskiem tytułu");
     // Dragging elsewhere (navigation) does not move the dialog.
     const r1 = await drag(r.l + 60, r.t + r.h - 20, 40, -40); // empty part of the navigation
     nearXY([r1.l, r1.t], [r.l, r.t], "przeciąganie poza paskiem tytułu nie przesuwa okna");
