@@ -2,7 +2,7 @@
 
 Lokalny, szybki edytor plików Markdown dla Windows 10/11 (x64) oraz macOS na komputerach Apple Silicon z podglądem na żywo i dwukierunkową synchronizacją zaznaczenia oraz przewijania. Działa bez internetu, kont i subskrypcji. Pracuje bezpośrednio na plikach `.md` na dysku — nie ma własnego formatu ani bazy danych.
 
-Wersja: **1.0.7** · Instalatory: [`release/windows/`](release/windows/), [`release/macos/`](release/macos/) · Dokumentacja techniczna: [`docs/TECHNICAL.md`](docs/TECHNICAL.md) · macOS: [`docs/MACOS.md`](docs/MACOS.md) · Testy: [`docs/TESTING.md`](docs/TESTING.md)
+Wersja: **1.0.8** · Instalatory: [`release/windows/`](release/windows/), [`release/macos/`](release/macos/) · Dokumentacja techniczna: [`docs/TECHNICAL.md`](docs/TECHNICAL.md) · macOS: [`docs/MACOS.md`](docs/MACOS.md) · Testy: [`docs/TESTING.md`](docs/TESTING.md)
 
 ## Funkcje
 
@@ -22,7 +22,7 @@ Wersja: **1.0.7** · Instalatory: [`release/windows/`](release/windows/), [`rele
 
 ## Instalacja
 
-1. Uruchom najnowszy instalator z `release/windows/` (obecnie `Markdown editor by Paweł Kowalczuk_1.0.7_x64-setup.exe`; wszystkie wydania i ich sumy kontrolne: [`release/RELEASES.md`](release/RELEASES.md)). Aktualizacja wcześniejszej wersji: zamknij aplikację i uruchom nowy instalator – wyświetli ekran „Aktualizacja” z przyciskiem „Aktualizuj”; program zostanie zaktualizowany w dotychczasowym folderze, a ustawienia, motywy, sesja, kopie robocze i skojarzenia plików zostaną zachowane (od wersji 1.0.5; starsze instalatory pytały o odinstalowanie i folder – należało wybrać opcje domyślne).
+1. Uruchom najnowszy instalator z `release/windows/` (obecnie `Markdown editor by Paweł Kowalczuk_1.0.8_x64-setup.exe`; wszystkie wydania i ich sumy kontrolne: [`release/RELEASES.md`](release/RELEASES.md)). Aktualizacja wcześniejszej wersji: zamknij aplikację i uruchom nowy instalator – wyświetli ekran „Aktualizacja” z przyciskiem „Aktualizuj”; program zostanie zaktualizowany w dotychczasowym folderze, a ustawienia, motywy, sesja, kopie robocze i skojarzenia plików zostaną zachowane (od wersji 1.0.5; starsze instalatory pytały o odinstalowanie i folder – należało wybrać opcje domyślne).
 2. Instalator nie wymaga uprawnień administratora (instalacja dla bieżącego użytkownika w `%LOCALAPPDATA%\Programs`).
 3. Jeśli w systemie brakuje Microsoft Edge WebView2 (Windows 11 i aktualny Windows 10 mają go wbudowanego), instalator pobierze go z serwerów Microsoft — tylko w tym przypadku potrzebny jest internet.
 4. Na ostatniej stronie instalatora można zaznaczyć utworzenie skrótu na pulpicie.
@@ -33,7 +33,7 @@ Odinstalowanie: *Ustawienia → Aplikacje → Markdown editor by Paweł Kowalczu
 
 ### macOS (Apple Silicon)
 
-1. Otwórz plik `Markdown editor by Paweł Kowalczuk_1.0.7_aarch64.dmg` z [`release/macos/`](release/macos/) (sumę SHA-256 porównaj z [`release/RELEASES.md`](release/RELEASES.md)) i przeciągnij aplikację do folderu „Aplikacje”.
+1. Otwórz plik `Markdown editor by Paweł Kowalczuk_1.0.8_aarch64.dmg` z [`release/macos/`](release/macos/) (sumę SHA-256 porównaj z [`release/RELEASES.md`](release/RELEASES.md)) i przeciągnij aplikację do folderu „Aplikacje”.
 2. Aplikacja ma bezpłatny podpis ad hoc (bez notaryzacji Apple), więc przy pierwszym uruchomieniu macOS wyświetli ostrzeżenie. Zamknij je, otwórz *Ustawienia systemowe → Prywatność i ochrona*, w sekcji „Ochrona” kliknij **Otwórz mimo to** przy „Markdown editor by Paweł Kowalczuk” i potwierdź. Kolejne uruchomienia działają normalnie. Nie wyłączaj Gatekeepera globalnie.
 3. Pliki `.md` można otwierać z Findera (*Otwórz za pomocą*, przeciągnięcie na ikonę w Docku) – kolejne pliki otwierają się jako zakładki w istniejącym oknie. Aplikacja nie zmienia programu domyślnego; aby ją ustawić: *Finder → Informacje (⌘I) o pliku .md → Otwórz za pomocą → Zmień wszystkie…*.
 4. Skróty używają ⌘ zamiast Ctrl (np. ⌘S, ⌘⇧S, ⌘W); wyjątki: ⌃Tab / ⌃⇧Tab – zakładki, ⇧⌘Z – ponów, ⌥⌘F – znajdź i zamień, ⌘Q – zakończ (z pytaniem o niezapisane zmiany). Dane: `~/Library/Application Support/pl.pawelkowalczuk.markdowneditor`.

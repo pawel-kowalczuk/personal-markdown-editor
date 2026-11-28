@@ -14,7 +14,10 @@ import { fileURLToPath } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 // MDE_E2E_TARGET_DIR overrides the folder (e.g. a local drive where build scripts can write).
 const targetDir = process.env.MDE_E2E_TARGET_DIR || join(root, "src-tauri", "target-e2e");
-const args = ["tauri", "build", "--features", "e2e", ...(process.platform === "darwin" ? ["--bundles", "app"] : ["--no-bundle"])];
+// Own identifier: the test app is a separate single instance with its own data, so it can
+// run while the user works in the installed app (same identifier would hand over to it).
+const config = JSON.stringify({ identifier: "pl.pawelkowalczuk.markdowneditor.e2e" });
+const args = ["tauri", "build", "--features", "e2e", "--config", process.platform === "win32" ? JSON.stringify(config) : config, ...(process.platform === "darwin" ? ["--bundles", "app"] : ["--no-bundle"])];
 const r = spawnSync("npx", args, {
   cwd: root,
   stdio: "inherit",

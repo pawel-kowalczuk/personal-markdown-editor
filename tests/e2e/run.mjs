@@ -1161,6 +1161,77 @@ test("E6", "Ustawienia", "Kolory w trzech kolumnach bez przewijania przy standar
   }
 });
 
+test("E7", "Ustawienia", "Okno ustawień: wyśrodkowane wg strony „Kolory”, stała górna krawędź przy zmianie zakładek, przeciąganie paskiem tytułu, ograniczenie do okna, pozycja domyślna po ponownym otwarciu", async () => {
+  const dir = fixtureDir("E7");
+  const { app } = await launch("E7", { dir });
+  const rect = () => app.exec("const r=document.querySelector('.dialog.movable').getBoundingClientRect(); return {l: Math.round(r.left), t: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height), W: innerWidth, H: innerHeight}");
+  const tab = async (name) => {
+    await app.exec(`[...document.querySelectorAll('.settings-nav button')].find(b=>b.textContent===${JSON.stringify(name)}).click()`);
+    await sleep(250);
+    return rect();
+  };
+  const drag = async (x, y, dx, dy) => {
+    await app.pointer([
+      { type: "pointerMove", x, y, origin: "viewport" },
+      { type: "pointerDown", button: 0 },
+      { type: "pointerMove", x: x + Math.round(dx / 2), y: y + Math.round(dy / 2), origin: "viewport", duration: 50 },
+      { type: "pointerMove", x: x + dx, y: y + dy, origin: "viewport", duration: 50 },
+      { type: "pointerUp", button: 0 },
+    ]);
+    await sleep(200);
+    return rect();
+  };
+  // Positioning tolerance: 5 px (visual correctness, not pixel-exact maths).
+  const TOL = 5;
+  const near = (a, b, msg, tol = TOL) => assert(Math.abs(a - b) <= tol, `${msg}: ${a} ≠ ${b}`);
+  const nearXY = (a, b, msg) => a.forEach((v, i) => near(v, b[i], msg));
+  try {
+    await app.hook("run", "app.settings");
+    await sleep(400);
+    const d = await rect();
+    near(d.l, Math.round((d.W - d.w) / 2), `środek w poziomie (okno ${d.W}×${d.H})`);
+    // Tabs: dynamic height, fixed top edge; vertical centre = centre of the "Kolory" page.
+    const heights = {};
+    for (const name of ["Kolory", "Czcionki", "Edytor i aplikacja", "Wygląd"]) {
+      const r = await tab(name);
+      nearXY([r.l, r.t], [d.l, d.t], `pozycja po przełączeniu na „${name}”`);
+      heights[name] = r.h;
+    }
+    assert(new Set(Object.values(heights)).size > 1, `wysokość zależy od zakładki: ${JSON.stringify(heights)}`);
+    assert(heights["Kolory"] >= Math.max(...Object.values(heights)), `„Kolory” najwyższa: ${JSON.stringify(heights)}`);
+    near(d.t, Math.round((d.H - heights["Kolory"]) / 2), "środek w pionie wg strony „Kolory”");
+    // Drag by the title bar.
+    const r0 = await rect();
+    let r = await drag(r0.l + 200, r0.t + 16, -120, 60);
+    nearXY([r.l, r.t], [r0.l - 120, Math.min(r0.t + 60, r.H - r.h - 8)], "przesunięcie paskiem tytułu");
+    // Dragging elsewhere (navigation) does not move the dialog.
+    const r1 = await drag(r.l + 60, r.t + r.h - 20, 40, -40); // empty part of the navigation
+    nearXY([r1.l, r1.t], [r.l, r.t], "przeciąganie poza paskiem tytułu nie przesuwa okna");
+    // Never outside the application window.
+    // The pointer stays inside the window (WebDriver limit); the dialog would still go past the edge.
+    r = await drag(r1.l + 20, r1.t + 16, r1.W - 2 - (r1.l + 20), r1.H - 2 - (r1.t + 16));
+    nearXY([r.l + r.w, r.t + r.h], [r.W - 8, r.H - 8], "ograniczenie prawo/dół");
+    r = await drag(r.l + r.w - 60, r.t + 16, 1 - (r.l + r.w - 60), 1 - (r.t + 16));
+    nearXY([r.l, r.t], [8, 8], "ograniczenie lewo/góra");
+    // A taller page after moving: top stays, the dialog never extends below the window.
+    r = await drag(r.l + 200, r.t + 16, 0, 400);
+    const rc = await tab("Kolory");
+    near(rc.t, r.t, "górna krawędź po zmianie zakładki (po przesunięciu)");
+    assert(rc.t + rc.h <= rc.H - 8 + TOL, `okno w obszarze aplikacji: ${JSON.stringify(rc)}`);
+    // Close button in the title still works; reopening restores the default position.
+    await app.exec("document.querySelector('.dialog.movable .dialog-title .tool').click()");
+    await sleep(300);
+    eq(await app.exec("return !!document.querySelector('.dialog.movable')"), false, "zamknięcie przyciskiem w pasku tytułu");
+    await app.hook("run", "app.settings");
+    await sleep(400);
+    const again = await rect();
+    nearXY([again.l, again.t], [d.l, d.t], "ponowne otwarcie: pozycja domyślna");
+    await app.keys([KEY.ESC]);
+  } finally {
+    await app.stop(true);
+  }
+});
+
 test("E2", "Sesja", "Przywracanie sesji: folder, zakładki, kolejność, aktywna zakładka, kursor", async () => {
   const dir = fixtureDir("E2");
   const dataDir = join(dir, ".appdata");
@@ -1391,7 +1462,7 @@ test("X0", "Diagnostyka", "Diagnostyka środowiska: widoczność okna, fokus, kl
     const tries = {
       openBundle: () => execSync(`open -a "${process.env.MDE_APP_BUNDLE ?? ""}"`, { timeout: 10000, stdio: "pipe" }),
       systemEventsFrontmost: () => execSync(`osascript -e 'tell application "System Events" to set frontmost of (first process whose unix id is ${pid}) to true'`, { timeout: 15000, stdio: "pipe" }),
-      appleEventActivate: () => execSync(`osascript -e 'tell application id "pl.pawelkowalczuk.markdowneditor" to activate'`, { timeout: 15000, stdio: "pipe" }),
+      appleEventActivate: () => execSync(`osascript -e 'tell application id "pl.pawelkowalczuk.markdowneditor.e2e" to activate'`, { timeout: 15000, stdio: "pipe" }),
     };
     for (const [name, fn] of Object.entries(tries)) {
       let err = null;

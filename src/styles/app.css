@@ -722,6 +722,19 @@ input[type="checkbox"].check {
 .modal-backdrop:has(.dialog.xwide) {
   padding-top: 24px;
 }
+/* Movable dialog (Settings): positioned by script, centred on open, dragged by its title. */
+.modal-backdrop.movable {
+  display: block;
+  padding: 0;
+}
+.dialog.movable {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+body.dragging-dialog {
+  user-select: none;
+}
 .dialog-title {
   padding: 12px 16px 6px;
   font-weight: 600;

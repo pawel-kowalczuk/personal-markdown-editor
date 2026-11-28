@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.8 — 2026-11-28
+
+### Zmieniono (Windows i macOS)
+- Okno ustawień otwiera się wyśrodkowane w poziomie i w pionie względem okna aplikacji; środek pionowy wyznacza najwyższa sekcja („Kolory”), dzięki czemu górna krawędź okna nie zmienia położenia przy przełączaniu zakładek (wysokość nadal zależy od zawartości zakładki).
+- Okno ustawień można przesuwać myszą, przeciągając jego pasek tytułu. Nie da się go wysunąć poza obszar okna aplikacji (także po zmianie rozmiaru okna lub skali); przy wysokiej zakładce okno nie wychodzi poza dolną krawędź (zawartość przewija się).
+- Każde ponowne otwarcie ustawień przywraca domyślną, wyśrodkowaną pozycję.
+
+### Testy
+- Build testowy ma własny identyfikator aplikacji (`…markdowneditor.e2e`), więc testy E2E mogą działać przy uruchomionej zainstalowanej aplikacji, bez przekazywania do niej uruchomienia.
+
 ## 1.0.7 — 2026-11-28
 
 Pierwsza wersja dla macOS (Apple Silicon, ARM64) – ten sam kod źródłowy i ten sam numer wersji co instalator Windows.

@@ -1,7 +1,8 @@
 // Small shared UI pieces: splitter, tooltip, toasts, generic dialog host.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useApp, type ActiveDialog } from "../state/store";
 import { displayKeys } from "../app/platform";
+import { centeredPosition, clampPosition, maxDialogHeight, type Box } from "./dialogPosition";
 
 export function Splitter({ onDrag, horizontal, onEnd }: { onDrag: (delta: number, total: { x: number; y: number }) => void; horizontal?: boolean; onEnd?: () => void }) {
   const [dragging, setDragging] = useState(false);
@@ -91,8 +92,87 @@ export function Toasts() {
   );
 }
 
-export function Modal({ children, onCancel, wide, xwide, label }: { children: React.ReactNode; onCancel: () => void; wide?: boolean; xwide?: boolean; label: string }) {
+export function Modal({
+  children,
+  onCancel,
+  wide,
+  xwide,
+  label,
+  movable,
+  onMeasured,
+  onRemeasure,
+}: {
+  children: React.ReactNode;
+  onCancel: () => void;
+  wide?: boolean;
+  xwide?: boolean;
+  label: string;
+  /** Positioned absolutely, centred on open, draggable by its .dialog-title. */
+  movable?: boolean;
+  /** Called after the first layout, which must render the reference (tallest) content. */
+  onMeasured?: () => void;
+  /** Asks the owner to render the reference content again (it is measured once more). */
+  onRemeasure?: () => void;
+}) {
   const ref = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<Box | null>(null);
+  const [winH, setWinH] = useState(() => window.innerHeight);
+  const moved = useRef(false);
+  const mounted = useRef(false);
+  const win = () => ({ w: window.innerWidth, h: window.innerHeight });
+  const size = () => ({ w: ref.current?.offsetWidth ?? 0, h: ref.current?.offsetHeight ?? 0 });
+  // Default position (every time the dialog opens): measured before the first paint.
+  useLayoutEffect(() => {
+    if (!movable || pos || !ref.current) return;
+    const r = ref.current.getBoundingClientRect();
+    setPos(centeredPosition(win(), { w: r.width, refH: r.height }));
+    onMeasured?.();
+    // Fonts first used by this dialog may still be loading (fallback metrics change the
+    // height slightly): centre again once they are ready, unless the user moved the dialog.
+    if (document.fonts?.status === "loading" && onRemeasure) {
+      void document.fonts.ready.then(() => {
+        if (!mounted.current || moved.current) return;
+        onRemeasure();
+        setPos(null);
+      });
+    }
+  }, [movable, pos]);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  // The window may be resized (or its scale changed): keep the dialog inside it.
+  useEffect(() => {
+    if (!movable) return;
+    const onResize = () => {
+      setWinH(window.innerHeight);
+      setPos((p) => (p ? clampPosition(p, win(), size()) : p));
+    };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, [movable]);
+  // Dragging by the title bar (buttons in the title keep working).
+  const onPointerDown = (e: React.PointerEvent) => {
+    if (!movable || !pos || e.button !== 0) return;
+    const t = e.target as HTMLElement;
+    if (!t.closest(".dialog-title") || t.closest("button, input, select, a")) return;
+    e.preventDefault();
+    moved.current = true;
+    const start = { x: e.clientX, y: e.clientY, ...pos };
+    const move = (ev: PointerEvent) => setPos(clampPosition({ left: start.left + ev.clientX - start.x, top: start.top + ev.clientY - start.y }, win(), size()));
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+      document.body.classList.remove("dragging-dialog");
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+    document.body.classList.add("dragging-dialog");
+  };
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
     const el = ref.current;
@@ -121,8 +201,17 @@ export function Modal({ children, onCancel, wide, xwide, label }: { children: Re
     }
   };
   return (
-    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && e.preventDefault()}>
-      <div className={`dialog${wide ? " wide" : ""}${xwide ? " xwide" : ""}`} ref={ref} role="dialog" aria-modal="true" aria-label={label} onKeyDown={onKey}>
+    <div className={`modal-backdrop${movable ? " movable" : ""}`} onMouseDown={(e) => e.target === e.currentTarget && e.preventDefault()}>
+      <div
+        className={`dialog${wide ? " wide" : ""}${xwide ? " xwide" : ""}${movable ? " movable" : ""}`}
+        ref={ref}
+        role="dialog"
+        aria-modal="true"
+        aria-label={label}
+        onKeyDown={onKey}
+        onPointerDown={movable ? onPointerDown : undefined}
+        style={movable && pos ? { left: pos.left, top: pos.top, maxHeight: maxDialogHeight(winH, pos.top) } : undefined}
+      >
         {children}
       </div>
     </div>

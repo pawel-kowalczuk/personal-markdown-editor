@@ -345,6 +345,12 @@ export function SettingsDialog() {
   const [page, setPage] = useState<"look" | "colors" | "fonts" | "editor">("look");
   const [colorTheme, setColorTheme] = useState<string>(settings.theme);
   const [systemFonts, setSystemFonts] = useState<string[]>([]);
+  // On every opening the first layout (before paint) renders the tallest page ("Kolory") so the
+  // dialog can be centred on it; then the selected page is shown with the top edge unchanged.
+  const [measuring, setMeasuring] = useState(true);
+  useEffect(() => {
+    if (!open) setMeasuring(true);
+  }, [open]);
   useEffect(() => {
     if (open && !systemFonts.length) void api.listSystemFonts().then(setSystemFonts).catch(() => {});
     if (open) setColorTheme(getApp().settings.theme);
@@ -357,8 +363,9 @@ export function SettingsDialog() {
   };
   const setFont = (patch: Partial<Fonts>) => updateSettings((s) => ({ fonts: { ...s.fonts, ...patch } }));
   const l = settings.layout;
+  const shownPage = measuring ? "colors" : page;
   return (
-    <Modal onCancel={() => void close()} xwide label="Ustawienia">
+    <Modal onCancel={() => void close()} xwide movable onMeasured={() => setMeasuring(false)} onRemeasure={() => setMeasuring(true)} label="Ustawienia">
       <div className="dialog-title">
         Ustawienia
         <button className="tool" onClick={() => void close()} aria-label="Zamknij">
@@ -381,7 +388,7 @@ export function SettingsDialog() {
           ))}
         </nav>
         <div className="settings-page">
-          {page === "look" && (
+          {shownPage === "look" && (
             <>
               <h3>Motyw</h3>
               {themeList(settings).map((t) => (
@@ -413,8 +420,8 @@ export function SettingsDialog() {
               <Toggle label="Podgląd" checked={l.preview} onChange={(v) => updateSettings((s) => ({ layout: { ...s.layout, preview: v || !s.layout.editor } }))} />
             </>
           )}
-          {page === "colors" && <ColorsPage colorTheme={colorTheme} setColorTheme={setColorTheme} />}
-          {page === "fonts" && (
+          {shownPage === "colors" && <ColorsPage colorTheme={colorTheme} setColorTheme={setColorTheme} />}
+          {shownPage === "fonts" && (
             <>
               <h3>Interfejs</h3>
               <FontField label="Czcionka interfejsu" value={settings.fonts.ui} bundled={BUNDLED_FONTS} system={system} onChange={(v) => setFont({ ui: v })} />
@@ -435,7 +442,7 @@ export function SettingsDialog() {
               </div>
             </>
           )}
-          {page === "editor" && (
+          {shownPage === "editor" && (
             <>
               <h3>Edytor</h3>
               <Toggle label="Zawijanie wierszy" checked={settings.editor.wrap} onChange={(v) => updateSettings((s) => ({ editor: { ...s.editor, wrap: v } }))} />
