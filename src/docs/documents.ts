@@ -2,7 +2,8 @@
 import { EditorState, Text, type TransactionSpec } from "@codemirror/state";
 import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { api, errorMessage, isFsError, type Expect, type ReadResult } from "../lib/api";
-import { basename, dirname } from "../markdown/urls";
+import { basename, dirname, pathKey as pathKeyOf, pathSep } from "../markdown/urls";
+import { DEFAULT_LINE_ENDING, displayKeysInText } from "../app/platform";
 import { pushRecent } from "../settings/settings";
 import { confirmDialog, docMeta, getApp, messageDialog, patchDoc, setApp, showDialog, toast, type DocMeta } from "../state/store";
 import { createState, docState, emitActivate, emitChange, getView, runtime, setChangeHandler, showInView, shownDocId, type DocRuntime } from "./runtime";
@@ -21,9 +22,7 @@ export function newId(): string {
   return `d${Date.now().toString(36)}${idCounter.toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 }
 
-export function pathKey(p: string | null): string | null {
-  return p ? p.replace(/\//g, "\\").replace(/\\+$/, "").toLowerCase() : null;
-}
+export const pathKey = pathKeyOf;
 
 export function findByPath(path: string): DocMeta | undefined {
   const k = pathKey(path);
@@ -127,7 +126,7 @@ export function newDocument(content = "", opts?: { id?: string; name?: string; a
     dirty: content.length > 0,
     saving: false,
     encoding: "utf8",
-    lineEnding: "crlf",
+    lineEnding: DEFAULT_LINE_ENDING,
     mixedLineEndings: false,
     readOnlyFile: false,
     conflict: null,
@@ -276,7 +275,7 @@ async function chooseSavePath(meta: DocMeta): Promise<string | null> {
   const ws = getApp().workspace;
   const base = meta.path ? dirname(meta.path) : ws;
   const name = meta.path ? meta.name : `${meta.name.replace(/[\\/:*?"<>|]/g, "")}.md`;
-  const p = await saveDialog({ title: "Zapisz jako", defaultPath: base ? `${base}\\${name}` : name, filters: MD_FILTERS });
+  const p = await saveDialog({ title: "Zapisz jako", defaultPath: base ? `${base}${pathSep(base)}${name}` : name, filters: MD_FILTERS });
   return p ?? null;
 }
 
@@ -637,7 +636,7 @@ export async function conflictReload(id: string): Promise<void> {
   if (!meta) return;
   const ok = await confirmDialog(
     "Wczytać wersję z dysku?",
-    `Lokalne, niezapisane zmiany w „${meta.name}” zostaną zastąpione wersją z dysku. Operację można cofnąć (Ctrl+Z).`,
+    `Lokalne, niezapisane zmiany w „${meta.name}” zostaną zastąpione wersją z dysku. Operację można cofnąć (${displayKeysInText("Ctrl+Z")}).`,
     "Wczytaj z dysku",
     true,
   );
@@ -680,7 +679,7 @@ export function applyPathRename(oldPath: string, newPath: string): void {
     const k = pathKey(d.path);
     if (!k || !d.path) continue;
     if (k === ok) patchDoc(d.id, { path: newPath, name: basename(newPath) });
-    else if (k.startsWith(ok + "\\")) {
+    else if (k.startsWith(ok + pathSep(ok))) {
       const np = newPath + d.path.slice(oldPath.length);
       patchDoc(d.id, { path: np, name: basename(np) });
     }

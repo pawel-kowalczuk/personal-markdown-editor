@@ -176,7 +176,7 @@ export function normalizeSettings(raw: unknown): Settings {
 }
 
 function fontStack(name: string, mono: boolean): string {
-  const fallback = mono ? `"JetBrains Mono", Consolas, "Cascadia Mono", monospace` : `Inter, "Segoe UI", system-ui, sans-serif`;
+  const fallback = mono ? `"JetBrains Mono", Consolas, "Cascadia Mono", Menlo, monospace` : `Inter, "Segoe UI", -apple-system, system-ui, sans-serif`;
   return `"${name}", ${fallback}`;
 }
 

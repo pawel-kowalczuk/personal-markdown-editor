@@ -13,3 +13,4 @@ release/**/*.exe
 release/**/*.dmg
 release/**/*.msi
 .rtest/
+src-tauri/target-e2e/

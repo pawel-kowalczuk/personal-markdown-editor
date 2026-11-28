@@ -1,6 +1,7 @@
 // Small shared UI pieces: splitter, tooltip, toasts, generic dialog host.
 import { useEffect, useRef, useState } from "react";
 import { useApp, type ActiveDialog } from "../state/store";
+import { displayKeys } from "../app/platform";
 
 export function Splitter({ onDrag, horizontal, onEnd }: { onDrag: (delta: number, total: { x: number; y: number }) => void; horizontal?: boolean; onEnd?: () => void }) {
   const [dragging, setDragging] = useState(false);
@@ -72,7 +73,7 @@ export function Tooltip() {
   return (
     <div className={`tooltip${tip.wrap ? " wrap" : ""}`} ref={ref} style={{ left: x || tip.x, top: tip.y }} role="tooltip">
       {tip.text}
-      {tip.kbd && <span className="kbd">{tip.kbd}</span>}
+      {tip.kbd && <span className="kbd">{displayKeys(tip.kbd)}</span>}
     </div>
   );
 }

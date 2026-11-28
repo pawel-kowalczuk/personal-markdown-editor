@@ -1,7 +1,7 @@
 {
   "name": "markdown-editor",
   "private": true,
-  "version": "1.0.6",
+  "version": "1.0.7",
   "description": "Markdown editor by Paweł Kowalczuk",
   "type": "module",
   "scripts": {
@@ -14,7 +14,8 @@
     "test:e2e": "node tests/e2e/run.mjs",
     "testdata": "node scripts/gen-testdata.mjs",
     "tauri": "tauri",
-    "bundle": "node scripts/build-installer.mjs"
+    "bundle": "node scripts/build-installer.mjs",
+    "build:e2e": "node scripts/build-e2e.mjs"
   },
   "dependencies": {
     "@codemirror/commands": "6.11.2",

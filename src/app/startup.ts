@@ -27,6 +27,7 @@ import { docState, runtime } from "../docs/runtime";
 import { deleteRecovery, listRecovery, startRecoveryTimer, writeRecoveryNow, type RecoveryEntry } from "../docs/recovery";
 import { notifyTreeChanges, restoreExpanded } from "../ui/Sidebar";
 import { installTestHooks } from "./testHooks";
+import { IS_MAC } from "./platform";
 
 export interface RecoveryChoice {
   entry: RecoveryEntry;
@@ -42,8 +43,12 @@ export async function startApp(): Promise<void> {
   applySettingsToDom(settings);
   // Show the window as soon as the first frame with the theme is painted.
   requestAnimationFrame(() => void api.showMainWindow().catch(() => {}));
+  // WKWebView (macOS) runs no animation frames for a window that was never shown, so the
+  // frame above would only fire after the backend's 4 s fallback. Show it right after the
+  // theme has been applied instead (WebView2 keeps the frame-based timing unchanged).
+  if (IS_MAC) setTimeout(() => void api.showMainWindow().catch(() => {}), 0);
 
-  if (info.testMode) installTestHooks();
+  if (__MDE_E2E__ && info.testMode) installTestHooks();
 
   // Listen first, then drain the queue, so no path given at launch or by a second
   // instance is lost.

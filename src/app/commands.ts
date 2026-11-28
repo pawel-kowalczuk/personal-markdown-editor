@@ -23,6 +23,7 @@ import {
 import { getApp, setApp } from "../state/store";
 import { updateSettings } from "./persist";
 import { switchTheme } from "../settings/themeEditor";
+import { IS_MAC } from "./platform";
 
 export interface Command {
   label: string;
@@ -194,6 +195,14 @@ export const commands: Record<string, Command> = {
   "help.about": { label: "O programie", run: () => setApp({ aboutOpen: true }) },
 };
 
+// macOS conventions: ⇧⌘Z redo, ⌥⌘F replace (⌘H hides the app), ⌃Tab cycles tabs (⌘Tab is the app switcher).
+if (IS_MAC) {
+  commands["edit.redo"].shortcut = "Ctrl+Shift+Z";
+  commands["edit.replace"].shortcut = "Ctrl+Alt+F";
+  commands["tab.next"].shortcut = "Control+Tab";
+  commands["tab.prev"].shortcut = "Control+Shift+Tab";
+}
+
 export function runCommand(id: string): void {
   const c = commands[id];
   if (!c || (c.enabled && !c.enabled())) return;
@@ -201,13 +210,19 @@ export function runCommand(id: string): void {
 }
 
 /** Normalizes a KeyboardEvent into the "Ctrl+Shift+X" notation used above. */
-export function eventCombo(e: KeyboardEvent): string {
+export function eventCombo(e: KeyboardEvent, mac = IS_MAC): string {
   const parts: string[] = [];
-  if (e.ctrlKey || e.metaKey) parts.push("Ctrl");
+  if (mac) {
+    // ⌘ is the primary modifier; the physical Control key stays distinct (⌃A, ⌃E… are text navigation).
+    if (e.ctrlKey) parts.push("Control");
+    if (e.metaKey) parts.push("Ctrl");
+  } else if (e.ctrlKey || e.metaKey) parts.push("Ctrl");
   if (e.altKey) parts.push("Alt");
   if (e.shiftKey) parts.push("Shift");
   let k = e.key;
   if (e.code.startsWith("Digit")) k = e.code.slice(5);
+  // ⌥ changes e.key on macOS (⌥F gives "ƒ"): use the physical key.
+  else if (mac && e.code.startsWith("Key")) k = e.code.slice(3);
   else if (e.code === "Backslash") k = "\\";
   else if (e.code === "Comma") k = ",";
   else if (k.length === 1) k = k.toUpperCase();
@@ -218,7 +233,7 @@ export function eventCombo(e: KeyboardEvent): string {
 /** Shortcuts handled by the application regardless of focus (except in dialogs). */
 export const GLOBAL_KEYS: Record<string, string> = {};
 /** Shortcuts that belong to the editor; routed to it when focus is elsewhere (not in inputs). */
-export const EDITOR_KEYS = new Set(["Ctrl+Z", "Ctrl+Y", "Ctrl+Shift+Z", "Ctrl+F", "Ctrl+H", "Ctrl+B", "Ctrl+I", "Ctrl+K", "Ctrl+E", "Ctrl+Shift+X", "Ctrl+Shift+C", "Ctrl+Shift+Q", "Ctrl+Shift+7", "Ctrl+Shift+8", "Ctrl+Shift+9", "Ctrl+1", "Ctrl+2", "Ctrl+3", "Ctrl+4", "Ctrl+5", "Ctrl+6"]);
+export const EDITOR_KEYS = new Set([...(IS_MAC ? ["Ctrl+Alt+F"] : []), "Ctrl+Z", "Ctrl+Y", "Ctrl+Shift+Z", "Ctrl+F", "Ctrl+H", "Ctrl+B", "Ctrl+I", "Ctrl+K", "Ctrl+E", "Ctrl+Shift+X", "Ctrl+Shift+C", "Ctrl+Shift+Q", "Ctrl+Shift+7", "Ctrl+Shift+8", "Ctrl+Shift+9", "Ctrl+1", "Ctrl+2", "Ctrl+3", "Ctrl+4", "Ctrl+5", "Ctrl+6"]);
 for (const [id, c] of Object.entries(commands)) {
   if (!c.shortcut || c.shortcut === "Alt+F4") continue;
   if (EDITOR_KEYS.has(c.shortcut) || ["Ctrl+A", "Ctrl+C", "Ctrl+X", "Ctrl+V"].includes(c.shortcut)) continue;

@@ -20,11 +20,12 @@ import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { api, errorMessage, isFsError, type Entry } from "../lib/api";
 import { confirmDialog, getApp, messageDialog, promptDialog, setApp, toast, useApp } from "../state/store";
 import { applyPathRename, checkAllDocs, openFile, openFolder, openFolderDialog, pathKey } from "../docs/documents";
-import { basename, dirname } from "../markdown/urls";
+import { basename, dirname, pathSep } from "../markdown/urls";
 import { updateSettings, setExpandedProvider, scheduleSessionSave } from "../app/persist";
 import { useContextMenu, type MenuEntry } from "./Menu";
 import { Splitter } from "./Common";
 import { revealHeading } from "../app/nav";
+import { REVEAL_LABEL } from "../app/platform";
 
 const ROW_H = 22;
 const MD_EXT = /\.(md|markdown|mdown|mkd|mdx)$/i;
@@ -83,7 +84,7 @@ function FileTree({ root }: { root: string }) {
     setChildren(new Map());
     setSelected(null);
     void load(root);
-    for (const p of expanded.values()) if (pathKey(p)!.startsWith(pathKey(root)! + "\\")) void load(p);
+    for (const p of expanded.values()) if (pathKey(p)!.startsWith(pathKey(root)! + pathSep(root))) void load(p);
   }, [root, load]);
 
   // External changes: reload affected (loaded) folders.
@@ -251,14 +252,14 @@ function FileTree({ root }: { root: string }) {
         { type: "action", label: "Usuń…", shortcut: "Delete", run: () => remove(e), danger: true },
         { type: "sep" },
         { type: "action", label: "Kopiuj pełną ścieżkę", run: () => writeText(e.path).then(() => toast("Skopiowano ścieżkę.")) },
-        { type: "action", label: "Pokaż w Eksploratorze", run: () => revealItemInDir(e.path) },
+        { type: "action", label: REVEAL_LABEL, run: () => revealItemInDir(e.path) },
       );
     } else {
       items.push(
         { type: "sep" },
         { type: "action", label: "Odśwież", run: () => load(root) },
         { type: "action", label: "Kopiuj pełną ścieżkę", run: () => writeText(root) },
-        { type: "action", label: "Pokaż w Eksploratorze", run: () => revealItemInDir(root) },
+        { type: "action", label: REVEAL_LABEL, run: () => revealItemInDir(root) },
       );
     }
     return items;
@@ -381,7 +382,7 @@ function FileTree({ root }: { root: string }) {
           {searching && <div className="tree-hint">Szukanie…</div>}
           {!searching && results.length === 0 && <div className="tree-hint">Brak wyników.</div>}
           {results.map((e, i) => {
-            const rel = dirname(e.path).slice(root.length).replace(/^\\/, "");
+            const rel = dirname(e.path).slice(root.length).replace(/^[\\/]/, "");
             return (
               <div
                 key={e.path}
@@ -391,7 +392,7 @@ function FileTree({ root }: { root: string }) {
                 onClick={() => {
                   if (e.isDir) {
                     let p = e.path;
-                    while (pathKey(p)!.startsWith(pathKey(root)! + "\\")) {
+                    while (pathKey(p)!.startsWith(pathKey(root)! + pathSep(root))) {
                       expanded.set(pathKey(p)!, p);
                       void load(p);
                       p = dirname(p);

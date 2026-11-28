@@ -314,6 +314,15 @@ pub fn save_file(path: &Path, content: &str, enc: Encoding, le: LineEnding, expe
         if meta.permissions().readonly() {
             return Err(FsError::new("readonly", "Plik jest oznaczony jako tylko do odczytu."));
         }
+        // macOS: Finder's "Locked" (uchg) and append-only flags block replacing the file.
+        #[cfg(target_os = "macos")]
+        {
+            use std::os::macos::fs::MetadataExt;
+            const LOCK_FLAGS: u32 = 0x2 | 0x4 | 0x20000 | 0x40000; // UF_IMMUTABLE | UF_APPEND | SF_IMMUTABLE | SF_APPEND
+            if meta.st_flags() & LOCK_FLAGS != 0 {
+                return Err(FsError::new("locked", "Plik jest zablokowany (opcja „Zablokowany” w Finderze lub flaga systemowa). Oryginalny plik pozostał bez zmian."));
+            }
+        }
     }
 
     let tmp = temp_name(&target, "mde-tmp");
@@ -424,17 +433,68 @@ fn move_new(target: &Path, tmp: &Path) -> Result<(), FsError> {
     Err(FsError::new("io", format!("Nie można utworzyć pliku (kod systemowy {code}).")))
 }
 
+/// macOS/Unix: the temporary file takes over the original's permissions (and on macOS
+/// its ACL and extended attributes such as Finder tags), then `rename(2)` replaces the
+/// original atomically – other programs see either the old or the new content, never a
+/// partial file, and the original stays untouched if anything fails before the rename.
 #[cfg(not(windows))]
 fn replace_existing(target: &Path, tmp: &Path) -> Result<(), FsError> {
-    fs::rename(tmp, target).map_err(|e| FsError::io(&e, "Nie można zastąpić pliku"))
+    copy_metadata(target, tmp);
+    fs::rename(tmp, target).map_err(|e| FsError::io(&e, "Nie można zastąpić pliku. Oryginalny plik pozostał bez zmian"))?;
+    sync_parent(target);
+    Ok(())
 }
 
+/// Creates a new file without ever overwriting one that appeared in the meantime:
+/// `link(2)` fails atomically when the target exists. Volumes without hard links
+/// (e.g. exFAT, some network shares) fall back to check + rename.
 #[cfg(not(windows))]
 fn move_new(target: &Path, tmp: &Path) -> Result<(), FsError> {
-    if target.exists() {
-        return Err(FsError::new("exists", "W międzyczasie w tej lokalizacji pojawił się plik."));
+    let exists = || FsError::new("exists", "W międzyczasie w tej lokalizacji pojawił się plik. Zapis przerwano.");
+    match fs::hard_link(tmp, target) {
+        Ok(()) => {
+            let _ = fs::remove_file(tmp);
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => return Err(exists()),
+        Err(_) => {
+            if target.exists() {
+                return Err(exists());
+            }
+            fs::rename(tmp, target).map_err(|e| FsError::io(&e, "Nie można utworzyć pliku"))?;
+        }
     }
-    fs::rename(tmp, target).map_err(|e| FsError::io(&e, "Nie można utworzyć pliku"))
+    sync_parent(target);
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+fn copy_metadata(from: &Path, to: &Path) {
+    use std::os::unix::ffi::OsStrExt;
+    let (Ok(a), Ok(b)) = (std::ffi::CString::new(from.as_os_str().as_bytes()), std::ffi::CString::new(to.as_os_str().as_bytes())) else { return };
+    // Mode, ACL and extended attributes; the data stays the new content.
+    let ok = unsafe { libc::copyfile(a.as_ptr(), b.as_ptr(), std::ptr::null_mut(), libc::COPYFILE_METADATA) };
+    if ok != 0 {
+        if let Ok(m) = fs::metadata(from) {
+            let _ = fs::set_permissions(to, m.permissions());
+        }
+    }
+}
+
+#[cfg(all(unix, not(target_os = "macos")))]
+fn copy_metadata(from: &Path, to: &Path) {
+    if let Ok(m) = fs::metadata(from) {
+        let _ = fs::set_permissions(to, m.permissions());
+    }
+}
+
+/// Persists the directory entry change (rename/link) on Unix file systems.
+#[cfg(not(windows))]
+fn sync_parent(p: &Path) {
+    if let Some(d) = p.parent() {
+        if let Ok(f) = fs::File::open(d) {
+            let _ = f.sync_all();
+        }
+    }
 }
 
 /// Writes an application data file atomically (temp + replace). Used for settings,
@@ -581,6 +641,64 @@ mod tests {
         let p = d.path().join("nope").join("a.md");
         let e = save_file(&p, "x", Encoding::Utf8, LineEnding::Lf, &Expect::Any).unwrap_err();
         assert_eq!(e.kind, "notfound");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn unix_save_keeps_permissions_and_replaces_atomically() {
+        use std::os::unix::fs::PermissionsExt;
+        let d = dir();
+        let p = d.path().join("Notatka ł.md");
+        fs::write(&p, "stara treść").unwrap();
+        fs::set_permissions(&p, fs::Permissions::from_mode(0o640)).unwrap();
+        let s = save_file(&p, "nowa treść", Encoding::Utf8, LineEnding::Lf, &Expect::Hash(hash_bytes("stara treść".as_bytes()))).unwrap();
+        assert!(s.written);
+        assert_eq!(fs::read_to_string(&p).unwrap(), "nowa treść");
+        assert_eq!(fs::metadata(&p).unwrap().permissions().mode() & 0o777, 0o640);
+        // No temporary files are left behind.
+        assert_eq!(fs::read_dir(d.path()).unwrap().count(), 1);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn unix_new_file_never_overwrites_existing() {
+        let d = dir();
+        let t = d.path().join("b.md");
+        let tmp = d.path().join(".b.md.tmp");
+        fs::write(&tmp, "nowy").unwrap();
+        fs::write(&t, "istniejący").unwrap();
+        assert_eq!(move_new(&t, &tmp).unwrap_err().kind, "exists");
+        assert_eq!(fs::read_to_string(&t).unwrap(), "istniejący");
+        let e = save_file(&t, "x", Encoding::Utf8, LineEnding::Lf, &Expect::Missing).unwrap_err();
+        assert_ne!(e.kind, "ok");
+        assert_eq!(fs::read_to_string(&t).unwrap(), "istniejący");
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn macos_save_keeps_extended_attributes() {
+        let d = dir();
+        let p = d.path().join("tag.md");
+        fs::write(&p, "a").unwrap();
+        let ok = std::process::Command::new("xattr").args(["-w", "pl.mde.test", "zachowaj"]).arg(&p).status().unwrap();
+        assert!(ok.success());
+        save_file(&p, "b", Encoding::Utf8, LineEnding::Lf, &Expect::Any).unwrap();
+        let out = std::process::Command::new("xattr").args(["-p", "pl.mde.test"]).arg(&p).output().unwrap();
+        assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "zachowaj");
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn macos_finder_locked_file_is_not_replaced_and_leaves_no_temp_file() {
+        let d = dir();
+        let p = d.path().join("zablokowany.md");
+        fs::write(&p, "oryginał").unwrap();
+        assert!(std::process::Command::new("chflags").arg("uchg").arg(&p).status().unwrap().success());
+        let e = save_file(&p, "nowa", Encoding::Utf8, LineEnding::Lf, &Expect::Any).unwrap_err();
+        let _ = std::process::Command::new("chflags").arg("nouchg").arg(&p).status();
+        assert_eq!(e.kind, "locked");
+        assert_eq!(fs::read_to_string(&p).unwrap(), "oryginał");
+        assert_eq!(fs::read_dir(d.path()).unwrap().count(), 1, "pliki tymczasowe");
     }
 
     #[test]

@@ -2,10 +2,24 @@
 
 Stałe zasady projektu, niezależne od narzędzia agentowego. Specyfikacja: `docs/SPEC.md`, stan prac: `PROGRESS.md`, szczegóły techniczne: `docs/TECHNICAL.md`, testy: `docs/TESTING.md`.
 
+## Platforma domyślna: Windows
+
+- Domyślną platformą projektu jest Windows. Podczas kolejnych modyfikacji aplikacji przygotowuj wyłącznie wersję Windows.
+- Nigdy nie uruchamiaj kompilacji macOS automatycznie ani nie pytaj o jej wykonanie po każdej aktualizacji. Wersję macOS przygotowuj wyłącznie na jednoznaczne, bezpośrednie polecenie użytkownika (instrukcja: `docs/MACOS.md`).
+- Jeden kod źródłowy i jedno repozytorium dla obu platform. Kod zależny od systemu jest wydzielony (`#[cfg(target_os = "macos")]` / `#[cfg(windows)]` w Rust, `src/app/platform.ts` i `pathSep`/`pathKey` w `src/markdown/urls.ts` we frontendzie). Zmiany dla macOS nie mogą zmieniać działania wersji Windows.
+
 ## Budowanie instalatorów
 
 - Instalator Windows buduj wyłącznie przez `npm run bundle` (`scripts/build-installer.mjs` łata skrypt NSIS Tauri: ekran „Aktualizuj”, zachowanie folderu instalacji). Samo `tauri build` gubi uproszczoną aktualizację.
-- Nie zmieniaj programu domyślnego dla `.md` (instalator rejestruje tylko „Otwórz za pomocą”).
+- Pakiet DMG macOS (Apple Silicon, podpis ad hoc) powstaje wyłącznie w GitHub Actions: workflow `.github/workflows/macos.yml`, uruchamiany tylko ręcznie (`workflow_dispatch`). Nie dodawaj innych wyzwalaczy (push, tag, release, schedule).
+- Mechanizmy testowe (wbudowany serwer WebDriver, hooki `window.__MDE__`, `MDE_DATA_DIR`) istnieją tylko w buildzie testowym (`npm run build:e2e`: cargo feature `e2e` + `MDE_E2E=1`, katalog `src-tauri/target-e2e`). Instalatory i DMG budowane są bez nich.
+- Nie zmieniaj programu domyślnego dla `.md` (Windows: tylko „Otwórz za pomocą”; macOS: `LSHandlerRank` = `Alternate`).
+- Wersje są wspólne dla obu platform: instalator Windows i DMG o tym samym numerze pochodzą z tego samego commita (tag `v<wersja>`).
+
+## GitHub Actions – koszty
+
+- Repozytorium jest prywatne, więc minuty macOS są liczone z bezpłatnego limitu konta. Przed uruchomieniem sprawdź zużycie (`docs/MACOS.md`, sekcja „Limit”) i nie uruchamiaj kompilacji, jeżeli nie da się potwierdzić, że nie powstaną koszty.
+- Nie aktywuj płatnych runnerów (`-xlarge`, `-large`), usług ani subskrypcji. Ograniczaj liczbę uruchomień: po poprawce uruchamiaj tylko testy dotyczące zmienionego mechanizmu (pole `e2e_filter`), pełne testy przed wydaniem.
 
 ## Wydania – lokalne archiwum
 
@@ -31,6 +45,7 @@ Stałe zasady projektu, niezależne od narzędzia agentowego. Specyfikacja: `doc
   ```
 
 - Nie uruchamiaj dodatkowych kompilacji wyłącznie w celu publikacji istniejących instalatorów – publikuj plik z `release/windows/` lub `release/macos/`.
+- DMG pobieraj z prywatnego artefaktu GitHub Actions (`gh run download <id> -n macos-dmg`) do `release/macos/`, sprawdź SHA-256 z pliku `.sha256` artefaktu i dopiero wtedy publikuj (`node scripts/publish-release.mjs <wersja> macos <plik.dmg>`), dołączając go do istniejącego wydania tej wersji.
 - Repozytorium jest prywatne i takie ma pozostać: nie zmieniaj jego widoczności; przed publikacją sprawdź `gh repo view --json visibility` (skrypt robi to sam).
 - Logowanie do GitHub (`gh auth login`) wykonuje użytkownik; agent nie wpisuje haseł ani tokenów.
 

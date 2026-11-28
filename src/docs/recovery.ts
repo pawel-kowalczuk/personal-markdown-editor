@@ -1,6 +1,7 @@
 // Periodic working copies of unsaved documents, stored in the app data folder
 // (never next to the original files) and offered for recovery after a crash.
 import { api, type Encoding, type LineEnding } from "../lib/api";
+import { DEFAULT_LINE_ENDING } from "../app/platform";
 import { getApp } from "../state/store";
 import { docState, runtime } from "./runtime";
 
@@ -76,7 +77,7 @@ export function parseRecovery(raw: string): RecoveryEntry | null {
         name: e.name,
         content: e.content,
         encoding: ["utf8", "utf8-bom", "utf16le", "utf16be", "windows1250"].includes(e.encoding) ? e.encoding : "utf8",
-        lineEnding: e.lineEnding === "lf" ? "lf" : "crlf",
+        lineEnding: e.lineEnding === "lf" || e.lineEnding === "crlf" ? e.lineEnding : DEFAULT_LINE_ENDING,
         baseHash: typeof e.baseHash === "string" ? e.baseHash : null,
         revision: Number(e.revision) || 0,
         savedAt: Number(e.savedAt) || 0,

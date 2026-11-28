@@ -45,8 +45,39 @@ export function isWindowsAbsolute(p: string): boolean {
   return /^[a-zA-Z]:[\\/]/.test(p) || /^\\\\[^\\]/.test(p);
 }
 
-/** Joins and normalizes a Windows path, resolving "." and "..". */
+/** POSIX (macOS) absolute path. The app gets such paths only on macOS. */
+export function isPosixAbsolute(p: string): boolean {
+  return p.startsWith("/") && !p.startsWith("//");
+}
+
+/** Path separator used by a path: "/" for POSIX paths, "\" for Windows paths. */
+export function pathSep(p: string | null | undefined): "/" | "\\" {
+  return p && isPosixAbsolute(p) ? "/" : "\\";
+}
+
+/**
+ * Comparison key of a path. Windows: case-insensitive with "\" separators.
+ * macOS: the path as is (APFS volumes may be case-sensitive), without a trailing "/".
+ */
+export function pathKey(p: string | null): string | null {
+  if (!p) return null;
+  if (isPosixAbsolute(p)) return p.length > 1 ? p.replace(/\/+$/, "") || "/" : p;
+  return p.replace(/\//g, "\\").replace(/\\+$/, "").toLowerCase();
+}
+
+/** Joins and normalizes a path, resolving "." and "..". */
 export function joinPath(dir: string, rel: string): string {
+  // POSIX only when the base is a POSIX path; Windows behaviour is unchanged.
+  if (isPosixAbsolute(dir) && !isWindowsAbsolute(rel)) {
+    const parts = (isPosixAbsolute(rel) ? rel : `${dir}/${rel}`).replace(/\\/g, "/").split("/");
+    const out: string[] = [];
+    for (const p of parts) {
+      if (p === "" || p === ".") continue;
+      if (p === "..") out.pop();
+      else out.push(p);
+    }
+    return "/" + out.join("/");
+  }
   const parts = (isWindowsAbsolute(rel) ? rel : `${dir}\\${rel}`).replace(/\//g, "\\").split("\\");
   const out: string[] = [];
   for (const p of parts) {
@@ -62,6 +93,7 @@ export function joinPath(dir: string, rel: string): string {
 
 export function dirname(p: string): string {
   const i = Math.max(p.lastIndexOf("\\"), p.lastIndexOf("/"));
+  if (i === 0 && isPosixAbsolute(p) && p.length > 1) return "/";
   return i <= 0 ? p : p.slice(0, i);
 }
 
@@ -70,8 +102,16 @@ export function basename(p: string): string {
   return i < 0 ? p : p.slice(i + 1);
 }
 
+// Tauri serves custom protocols as http://<scheme>.localhost on Windows (WebView2)
+// and as <scheme>://localhost on macOS (WKWebView).
+const ASSET_BASE = /Mac/i.test(typeof navigator !== "undefined" ? `${navigator.platform ?? ""} ${navigator.userAgent ?? ""}` : "") ? "mdasset://localhost/" : "http://mdasset.localhost/";
+
 export function assetUrl(absPath: string): string {
-  return `http://mdasset.localhost/${encodeURIComponent(absPath)}`;
+  return `${ASSET_BASE}${encodeURIComponent(absPath)}`;
+}
+
+export function isAssetUrl(src: string): boolean {
+  return src.startsWith("http://mdasset.localhost/") || src.startsWith("mdasset://localhost/");
 }
 
 /** Resolves a local (relative or absolute) link target to an absolute path, or null. */
@@ -84,6 +124,8 @@ export function resolveLocalPath(url: string, docDir: string | null): string | n
   }
   if (!path) return null;
   if (isWindowsAbsolute(path)) return joinPath("", path);
+  // On macOS an absolute link ("/Users/…") is a file system path.
+  if (docDir && isPosixAbsolute(docDir) && isPosixAbsolute(path)) return joinPath("/", path);
   if (!docDir) return null;
   return joinPath(docDir, path);
 }

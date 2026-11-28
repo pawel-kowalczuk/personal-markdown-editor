@@ -57,6 +57,7 @@ jobs:
           echo "ImageOS=$ImageOS ImageVersion=$ImageVersion"
           rustc -V && cargo -V
           node -v
+          system_profiler SPDisplaysDataType | grep -E "Resolution|Display Type|Main Display" || true
 
       - uses: actions/setup-node@v5
         with:
@@ -101,11 +102,11 @@ jobs:
         run: npx tauri build --bundles app,dmg
 
       - name: Weryfikacja DMG (architektura, podpis, integralność, instalacja w /Applications, uruchomienie)
-        if: inputs.package && steps.dmg.outcome == 'success'
+        if: (success() || failure()) && inputs.package && steps.dmg.outcome == 'success'
         run: bash scripts/macos-verify-dmg.sh
 
       - name: Artefakt – DMG i SHA-256 (prywatny)
-        if: inputs.package && steps.dmg.outcome == 'success'
+        if: (success() || failure()) && inputs.package && steps.dmg.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: macos-dmg
@@ -126,3 +127,4 @@ jobs:
             tests/e2e/.work/macos-package/**
           retention-days: 7
           if-no-files-found: ignore
+          include-hidden-files: true

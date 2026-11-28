@@ -12,7 +12,7 @@
 import type { Root, Nodes, RootContent, Definition, FootnoteDefinition, ListItem, Table, Code, Html, Image, ImageReference, Link, LinkReference } from "mdast";
 import type { Root as HastRoot, ElementContent } from "hast";
 import { alignValue, alignInlineCode, codeContentStart, type SpanMap } from "./textmap";
-import { classifyUrl, resolveImage, type ImageContext } from "./urls";
+import { classifyUrl, isAssetUrl, resolveImage, type ImageContext } from "./urls";
 import { ALIGN_RE, ALLOWED_TAGS, VOID_TAGS, decodeEntities, sanitizeStyle, tokenizeHtml } from "./html";
 
 export interface Seg {
@@ -283,7 +283,7 @@ function renderImageUrl(ctx: Ctx, parent: Node, url: string, alt: string, title:
     img.dataset.src = url;
     img.addEventListener("error", () => {
       // Local images may race the asset-root update after opening a file: retry once.
-      if (r.src.startsWith("http://mdasset.localhost/") && !img.dataset.retried) {
+      if (isAssetUrl(r.src) && !img.dataset.retried) {
         img.dataset.retried = "1";
         setTimeout(() => (img.src = r.src + "?r=1"), 400);
       } else img.classList.add("img-broken");
