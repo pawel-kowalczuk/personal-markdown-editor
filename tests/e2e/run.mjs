@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync, mkdirSync, rmSync, existsSync, renameSync,
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawn, execSync } from "node:child_process";
-import { App, KEY, WORK, IS_MAC, killAll, countProcesses, sleep } from "./driver.mjs";
+import { App, KEY, WORK, IS_MAC, killAll, countProcesses, setTestExe, sleep } from "./driver.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..", "..");
@@ -15,6 +15,7 @@ const EXE = process.env.MDE_EXE ?? join(root, "src-tauri", "target", "release", 
 const NL = IS_MAC ? "\n" : "\r\n";
 /** Shortcut chords that differ on macOS (⌃Tab for tabs, ⌥⌘F for replace). */
 const TAB_MOD = IS_MAC ? KEY.CONTROL : KEY.CTRL;
+setTestExe(EXE);
 const filter = process.argv[2] ?? "";
 const results = [];
 
@@ -23,6 +24,12 @@ function fixtureDir(name) {
   rmSync(d, { recursive: true, force: true });
   mkdirSync(d, { recursive: true });
   return d;
+}
+
+/** Scenario not applicable on this platform/configuration (reported as SKIP, not PASS). */
+class Skip extends Error {}
+function skip(msg) {
+  throw new Skip(msg);
 }
 
 function assert(cond, msg) {
@@ -742,7 +749,7 @@ test("D3", "Synchronizacja", "Zaznaczenie myszą w podglądzie i klawiaturą w e
     // Mouse: double-click a word in the preview.
     const el = await app.find(".md strong");
     const rect = await app.exec("const r=document.querySelector('.md strong').getBoundingClientRect(); return {x: Math.round(r.left+8), y: Math.round(r.top + r.height/2)}");
-    await app.pointer([{ type: "pointerMove", x: rect.x, y: rect.y, origin: "viewport" }, { type: "pointerDown", button: 0 }, { type: "pointerUp", button: 0 }, { type: "pointerDown", button: 0 }, { type: "pointerUp", button: 0 }]);
+    await app.doubleClick(rect.x, rect.y);
     await sleep(150);
     const hl = await app.hook("editorSyncHighlight");
     eq(hl.map((h) => h.text.trim()), ["ważna"], "dwuklik w podglądzie");
@@ -817,11 +824,11 @@ test("D5", "Synchronizacja", "Nowe zaznaczenie zastępuje poprzednie w obu panel
     eq([s.editorSync, s.previewSync, s.previewNative], [[], ["Zwykły"], ""], "po zaznaczeniu klawiaturą w edytorze");
     // 5. Mouse: double-click in the preview, then a plain click clears both panes.
     const pt = await app.exec("const r=document.querySelector('.md strong').getBoundingClientRect(); return {x: Math.round(r.left+8), y: Math.round(r.top+r.height/2)}");
-    await app.pointer([{ type: "pointerMove", x: pt.x, y: pt.y, origin: "viewport" }, { type: "pointerDown", button: 0 }, { type: "pointerUp", button: 0 }, { type: "pointerDown", button: 0 }, { type: "pointerUp", button: 0 }]);
+    await app.doubleClick(pt.x, pt.y);
     await sleep(120);
     s = await snapshot();
     eq([s.editorSync.map((t) => t.trim()), s.previewSync, s.editorSel.from === s.editorSel.to], [["ważna"], [], true], "dwuklik w podglądzie");
-    await app.pointer([{ type: "pointerMove", x: pt.x + 30, y: pt.y, origin: "viewport" }, { type: "pointerDown", button: 0 }, { type: "pointerUp", button: 0 }]);
+    await app.clickAt(pt.x + 30, pt.y);
     await sleep(120);
     s = await snapshot();
     eq([s.editorSync, s.previewSync, s.editorSel.from === s.editorSel.to], [[], [], true], "kliknięcie w podglądzie czyści oba panele");
@@ -846,7 +853,7 @@ test("D4", "Synchronizacja", "Przewijanie: edytor → podgląd i podgląd → ed
     await waitRendered(app);
     await sleep(300);
     const box = await app.exec("const r=document.querySelector('.cm-scroller').getBoundingClientRect(); return {x: Math.round(r.left+r.width/2), y: Math.round(r.top+r.height/2)}");
-    await app.wheel(box.x, box.y, 2400);
+    await app.scrollAt(box.x, box.y, 2400);
     await sleep(600);
     const check = async () =>
       app.exec(`
@@ -866,7 +873,7 @@ test("D4", "Synchronizacja", "Przewijanie: edytor → podgląd i podgląd → ed
     assert(r.et > 500, `edytor nie przewinięty (${JSON.stringify(r)})`);
     assert(r.previewSec !== null && Math.abs(r.previewSec - r.editorSec) <= 1, `edytor→podgląd: ${JSON.stringify(r)}`);
     const pbox = await app.exec("const r=document.querySelector('.preview-scroll').getBoundingClientRect(); return {x: Math.round(r.left+r.width/2), y: Math.round(r.top+r.height/2)}");
-    await app.wheel(pbox.x, pbox.y, 3000);
+    await app.scrollAt(pbox.x, pbox.y, 3000);
     await sleep(600);
     r = await check();
     assert(Math.abs(r.previewSec - r.editorSec) <= 1, `podgląd→edytor: ${JSON.stringify(r)}`);
@@ -877,7 +884,7 @@ test("D4", "Synchronizacja", "Przewijanie: edytor → podgląd i podgląd → ed
     eq([after.et, after.pt], [before.et, before.pt], "brak walki paneli");
     // Disable sync: editor scroll leaves preview untouched.
     await app.hook("run", "view.syncScroll");
-    await app.wheel(box.x, box.y, 1200);
+    await app.scrollAt(box.x, box.y, 1200);
     await sleep(500);
     const off = await check();
     eq(off.pt, after.pt, "po wyłączeniu synchronizacji podgląd nie przewija się");
@@ -902,13 +909,11 @@ test("E1", "Ustawienia", "Motywy, niezależne nadpisania kolorów, przywracanie 
     await app.exec("[...document.querySelectorAll('.settings-nav button')].find(b=>b.textContent==='Kolory').click()");
     await sleep(100);
     const hex = await app.find(".color-row input.hex");
-    await app.exec("const i=document.querySelector('.color-row input.hex'); i.focus(); i.select();");
-    await app.sendKeys(hex, "#123456");
+    await app.typeInto(".color-row input.hex", "#123456");
     await sleep(300);
     eq(await cssVar("--ui-bg"), "#123456", "nadpisanie koloru motywu Dark");
     // Invalid value rejected
-    await app.exec("const i=document.querySelector('.color-row input.hex'); i.focus(); i.select();");
-    await app.sendKeys(hex, "#zzz");
+    await app.typeInto(".color-row input.hex", "#zzz");
     eq(await cssVar("--ui-bg"), "#123456", "walidacja HEX");
     // Colour changes are saved explicitly.
     await app.exec("document.querySelector('[data-action=save-theme]').click()");
@@ -957,8 +962,7 @@ test("E4", "Ustawienia", "Motywy własne: zapis zmian przyciskiem, Zapisz jako n
   const disabled = (action) => app.exec(`return document.querySelector('[data-action=${action}]').disabled`);
   const dialog = async () => app.waitFor(async () => (await app.state()).dialogs.at(-1) ?? false, 3000);
   const setAccent = async (hex) => {
-    await app.exec(`const i=document.querySelector('input[aria-label="Kolor akcentowy – HEX"]'); i.focus(); i.select();`);
-    await app.sendKeys(await app.find('input[aria-label="Kolor akcentowy – HEX"]'), hex);
+    await app.typeInto('input[aria-label="Kolor akcentowy – HEX"]', hex);
     await sleep(200);
   };
   const openColors = async () => {
@@ -1130,20 +1134,19 @@ test("E6", "Ustawienia", "Kolory w trzech kolumnach bez przewijania przy standar
     const lum = (h) => { const n = parseInt(h.slice(1, 7), 16); return 0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255); };
     assert(lum(tip) > lum(menu), `tooltip ${tip} jaśniejszy niż menu ${menu}`);
     const p = await app.exec(`const e=[...document.querySelectorAll('.color-label')].find(x=>x.textContent.trim()==='Tło tooltipów'); const r=e.getBoundingClientRect(); return {x: Math.round(r.left+10), y: Math.round(r.top+r.height/2)}`);
-    await app.pointer([{ type: "pointerMove", x: p.x, y: p.y, origin: "viewport" }]);
+    await app.hover(p.x, p.y);
     await sleep(800);
     const tipBg = await app.exec("const t=document.querySelector('.tooltip'); return t ? getComputedStyle(t).backgroundColor : null");
     eq(tipBg, "rgb(48, 48, 54)", "tooltip używa koloru „Tło tooltipów” (#303036)");
     // Personalisation: change, save, applied to the tooltip.
-    await app.exec(`const i=document.querySelector('input[aria-label="Tło tooltipów – HEX"]'); i.focus(); i.select();`);
-    await app.sendKeys(await app.find('input[aria-label="Tło tooltipów – HEX"]'), "#445566");
+    await app.typeInto('input[aria-label="Tło tooltipów – HEX"]', "#445566");
     await sleep(150);
     await app.exec("document.querySelector('[data-action=save-theme]').click()");
     await sleep(200);
     eq((await app.state()).settings.themeOverrides.deepDark.tooltipBg, "#445566", "zapisany kolor tooltipów");
-    await app.pointer([{ type: "pointerMove", x: 5, y: 5, origin: "viewport" }]);
+    await app.hover(5, 5);
     await sleep(200);
-    await app.pointer([{ type: "pointerMove", x: p.x, y: p.y, origin: "viewport" }]);
+    await app.hover(p.x, p.y);
     await sleep(800);
     eq(await app.exec("const t=document.querySelector('.tooltip'); return t ? getComputedStyle(t).backgroundColor : null"), "rgb(68, 85, 102)", "nowy kolor tooltipa");
   } finally {
@@ -1181,9 +1184,10 @@ test("E3", "Interfejs", "Skróty: Ctrl+N, Ctrl+W, Ctrl+F/H w edytorze; skróty n
   try {
     await app.keys([{ down: KEY.CTRL }, "n", { up: KEY.CTRL }]);
     eq((await app.state()).docs.length, 1, "Ctrl+N");
-    await app.keys([{ down: KEY.CTRL }, "h", { up: KEY.CTRL }]);
+    // Windows: Ctrl+H, macOS: ⌥⌘F (⌘H hides the application).
+    await app.keys(IS_MAC ? [{ down: KEY.CTRL }, { down: KEY.ALT }, "f", { up: KEY.ALT }, { up: KEY.CTRL }] : [{ down: KEY.CTRL }, "h", { up: KEY.CTRL }]);
     await sleep(200);
-    eq(await app.exec("return document.activeElement && document.activeElement.name"), "replace", "Ctrl+H otwiera zamianę");
+    eq(await app.exec("return document.activeElement && document.activeElement.name"), "replace", "skrót zamiany otwiera pole zamiany");
     // Typing Ctrl+B in the search field must not format the document
     await app.keys([{ down: KEY.CTRL }, "b", { up: KEY.CTRL }]);
     eq(await app.hook("text"), "", "Ctrl+B w polu wyszukiwania nie zmienia dokumentu");
@@ -1235,7 +1239,7 @@ test("F1", "Bezpieczeństwo", "Skrypty i aktywny HTML nie są wykonywane, niebez
     eq(await app.exec("return [...document.querySelectorAll('.md a')].map(a => a.dataset.kind)"), ["blocked", "blocked", "blocked", "blocked", "blocked", "blocked"], "blokada schematów");
     await app.exec("document.querySelector('.md a').click()");
     await sleep(300);
-    eq(await app.exec("return window.__pwned === undefined && location.host"), "tauri.localhost", "brak nawigacji/wykonania po kliknięciu");
+    eq(await app.exec("return window.__pwned === undefined && location.host"), IS_MAC ? "localhost" : "tauri.localhost", "brak nawigacji/wykonania po kliknięciu");
     eq(await app.exec("return performance.getEntriesByType('resource').filter(e => /example\\.com/.test(e.name)).length"), 0, "brak żądań do zdalnych zasobów");
     assert(await app.exec("return !!document.querySelector('.img-placeholder .img-load')"), "placeholder obrazu zdalnego");
     // Tauri internals are not reachable from document content: no global __TAURI__.
@@ -1329,7 +1333,7 @@ test("G1", IS_MAC ? "macOS" : "Windows", "Pojedyncza instancja: kolejne pliki (s
 // app bundle – the same path as `open -a <app> <file>`. Requires the E2E .app bundle
 // (MDE_APP_BUNDLE); the app is started from the bundle so LaunchServices knows it.
 test("G2", "macOS", "Otwieranie z Findera (Apple Event): pierwszy plik uruchamia aplikację, kolejne pliki trafiają do istniejącego okna", async () => {
-  if (!IS_MAC || !process.env.MDE_APP_BUNDLE) throw new Error("NIE DOTYCZY: tylko macOS z pakietem .app (MDE_APP_BUNDLE)");
+  if (!IS_MAC || !process.env.MDE_APP_BUNDLE) skip("tylko macOS z pakietem .app (MDE_APP_BUNDLE)");
   const bundle = process.env.MDE_APP_BUNDLE;
   const dir = fixtureDir("G2");
   const a = join(dir, "Notatka z Findera ł.md");
@@ -1398,7 +1402,9 @@ test("S1", "Zrzuty", "Zrzuty ekranu działającej aplikacji: Deep Dark, Dark, us
 
 // ------------------------------------------------------------------------------- runner
 
-const selected = tests.filter((t) => !filter || t.id.startsWith(filter) || t.area.includes(filter));
+// Filter: comma-separated ids/prefixes or area names, e.g. "A4,B3,D" (empty = all).
+const filters = filter.split(",").map((x) => x.trim()).filter(Boolean);
+const selected = tests.filter((t) => !filters.length || filters.some((f) => t.id.startsWith(f) || t.area.includes(f)));
 for (const t of selected) {
   const t0 = Date.now();
   process.stdout.write(`${t.id} ${t.name} ... `);
@@ -1407,14 +1413,20 @@ for (const t of selected) {
     results.push({ id: t.id, area: t.area, name: t.name, status: "PASS", ms: Date.now() - t0 });
     console.log("PASS");
   } catch (e) {
+    if (e instanceof Skip) {
+      results.push({ id: t.id, area: t.area, name: t.name, status: "SKIP", ms: Date.now() - t0, reason: e.message });
+      console.log(`SKIP (${e.message})`);
+      continue;
+    }
     results.push({ id: t.id, area: t.area, name: t.name, status: "FAIL", ms: Date.now() - t0, error: String(e.message ?? e) });
     console.log(`FAIL\n    ${e.message ?? e}`);
     killAll();
   }
 }
-const outFile = join(WORK, `results${filter ? "-" + filter : ""}.json`);
+const outFile = join(WORK, `results${filter ? "-" + filter.replace(/[^w-]/g, "_") : ""}.json`);
 mkdirSync(WORK, { recursive: true });
 writeFileSync(outFile, JSON.stringify({ exe: EXE, date: new Date().toISOString(), results }, null, 2));
 const pass = results.filter((r) => r.status === "PASS").length;
-console.log(`\n${pass}/${results.length} PASS  → ${outFile}`);
-process.exit(pass === results.length ? 0 : 1);
+const skipped = results.filter((r) => r.status === "SKIP").length;
+console.log(`\n${pass}/${results.length - skipped} PASS, ${skipped} SKIP  → ${outFile}`);
+process.exit(pass + skipped === results.length ? 0 : 1);

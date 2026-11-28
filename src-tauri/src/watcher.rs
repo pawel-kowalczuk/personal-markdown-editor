@@ -70,6 +70,15 @@ fn make_watcher(tx: Sender<FsEvent>) -> Option<RecommendedWatcher> {
                 EventKind::Remove(_) => "remove",
                 EventKind::Modify(notify::event::ModifyKind::Name(notify::event::RenameMode::From)) => "rename-from",
                 EventKind::Modify(notify::event::ModifyKind::Name(notify::event::RenameMode::To)) => "rename-to",
+                // FSEvents (macOS) reports each side of a rename separately without From/To:
+                // the side that no longer exists is the old name.
+                EventKind::Modify(notify::event::ModifyKind::Name(notify::event::RenameMode::Any)) if ev.paths.len() == 1 => {
+                    if ev.paths[0].exists() {
+                        "rename-to"
+                    } else {
+                        "rename-from"
+                    }
+                }
                 EventKind::Modify(notify::event::ModifyKind::Name(_)) => "rename",
                 EventKind::Modify(_) => "modify",
                 EventKind::Access(_) => return,

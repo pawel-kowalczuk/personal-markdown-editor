@@ -5,7 +5,7 @@
 //    the embedded provider of @wdio/tauri-service). The app is started directly with
 //    TAURI_WEBDRIVER_PORT; installers never contain this server.
 import { spawn, execSync } from "node:child_process";
-import { mkdirSync, existsSync } from "node:fs";
+import { mkdirSync, existsSync, realpathSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { homedir } from "node:os";
@@ -19,22 +19,56 @@ export const EMBEDDED = IS_MAC || process.env.MDE_DRIVER === "embedded";
 /** Name of the app process (for counting/killing test instances). */
 export const PROC_NAME = "markdown-editor";
 
-/** Kills all app processes started by the tests (never used outside the E2E runner). */
-export function killAll() {
+/** Executable under test; only processes of THIS file are counted or killed, so an
+ *  installed copy of the app that the user is running is never touched. */
+let testExe = null;
+export function setTestExe(p) {
+  // Full long path (Windows short 8.3 names such as PAWE~1 are expanded) for exact comparison.
   try {
-    if (process.platform === "win32") execSync(`taskkill /F /IM ${PROC_NAME}.exe`, { stdio: "ignore" });
-    else execSync(`pkill -9 -x ${PROC_NAME}`, { stdio: "ignore" });
-  } catch {}
+    testExe = realpathSync.native(p);
+  } catch {
+    testExe = p;
+  }
 }
 
-/** Number of running app processes. */
-export function countProcesses() {
+/** PIDs of running processes of the tested executable. */
+export function testPids() {
+  if (!testExe) return [];
   try {
-    if (process.platform === "win32") return execSync(`tasklist /FI "IMAGENAME eq ${PROC_NAME}.exe" /NH`).toString().split(/\r?\n/).filter((l) => l.includes(PROC_NAME)).length;
-    return execSync(`pgrep -x ${PROC_NAME}`).toString().trim().split(/\n/).filter(Boolean).length;
+    if (process.platform === "win32") {
+      // Processes report the path they were started with (possibly 8.3 short names): compare long paths.
+      const ps = "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-Process -Name " + PROC_NAME + " -ErrorAction SilentlyContinue | ForEach-Object { [string]$_.Id + '|' + $_.Path }";
+      const rows = execSync('powershell -NoProfile -Command "' + ps + '"').toString("utf8").split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+      const long = (p) => {
+        try {
+          return realpathSync.native(p).toLowerCase();
+        } catch {
+          return String(p).toLowerCase();
+        }
+      };
+      const want = testExe.toLowerCase();
+      return rows.map((r) => r.split("|")).filter(([, p]) => p && long(p) === want).map(([id]) => id);
+    }
+    // macOS: full command line of the test binary.
+    const re = "^" + testExe.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "( |$)";
+    return execSync("pgrep -f " + JSON.stringify(re) + " || true").toString().trim().split(/\n/).filter(Boolean);
   } catch {
-    return 0;
+    return [];
   }
+}
+
+/** Kills processes of the tested executable only. */
+export function killAll() {
+  for (const pid of testPids()) {
+    try {
+      process.kill(Number(pid), "SIGKILL");
+    } catch {}
+  }
+}
+
+/** Number of running processes of the tested executable. */
+export function countProcesses() {
+  return testPids().length;
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -102,6 +136,14 @@ export class App {
       }
     }
     if (!up) throw new Error(`embedded WebDriver server did not start on port ${this.port}`);
+    // macOS does not let a process started from a background shell take focus; activate
+    // it through LaunchServices like a user click on the Dock icon (no Apple Event
+    // permissions needed). Without a key window document.hasFocus() is false.
+    if (IS_MAC && process.env.MDE_APP_BUNDLE) {
+      try {
+        execSync(`open -a "${process.env.MDE_APP_BUNDLE}"`, { timeout: 10000 });
+      } catch {}
+    }
     const res = await this.req("POST", "/session", { capabilities: { alwaysMatch: {} } });
     this.session = res.sessionId;
     for (let i = 0; i < 150; i++) {
@@ -188,6 +230,89 @@ export class App {
     await this.req("DELETE", this.s("/actions"));
   }
 
+  // ---- Input helpers. With tauri-driver (Windows) they send native input. The embedded
+  // driver (macOS) dispatches DOM events, which never create a text selection, scroll an
+  // element or fire mouseover; there the helpers emulate the effect at DOM level
+  // (documented in docs/TESTING.md as emulated input).
+
+  /** Double-click selecting the word under the point. */
+  async doubleClick(x, y) {
+    if (!EMBEDDED) {
+      return this.pointer([{ type: "pointerMove", x, y, origin: "viewport" }, { type: "pointerDown", button: 0 }, { type: "pointerUp", button: 0 }, { type: "pointerDown", button: 0 }, { type: "pointerUp", button: 0 }]);
+    }
+    await this.exec(
+      `const [x, y] = arguments; const el = document.elementFromPoint(x, y);
+       const o = { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0 };
+       el.dispatchEvent(new PointerEvent('pointerdown', o)); el.dispatchEvent(new MouseEvent('mousedown', { ...o, detail: 2 }));
+       const r = document.caretRangeFromPoint(x, y); const s = document.getSelection();
+       s.removeAllRanges(); s.addRange(r); s.modify('move', 'backward', 'word'); s.modify('extend', 'forward', 'word');
+       // Like a native double-click: the word without the trailing space.
+       const t = s.toString(); const tr = t.length - t.trimEnd().length; for (let i = 0; i < tr; i++) s.modify('extend', 'backward', 'character');
+       el.dispatchEvent(new PointerEvent('pointerup', o)); el.dispatchEvent(new MouseEvent('mouseup', { ...o, detail: 2 }));
+       el.dispatchEvent(new MouseEvent('click', { ...o, detail: 2 })); el.dispatchEvent(new MouseEvent('dblclick', { ...o, detail: 2 }));`,
+      x,
+      y,
+    );
+  }
+
+  /** Single click at a point (collapses the selection there). */
+  async clickAt(x, y) {
+    if (!EMBEDDED) return this.pointer([{ type: "pointerMove", x, y, origin: "viewport" }, { type: "pointerDown", button: 0 }, { type: "pointerUp", button: 0 }]);
+    await this.exec(
+      `const [x, y] = arguments; const el = document.elementFromPoint(x, y);
+       const o = { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, detail: 1 };
+       el.dispatchEvent(new PointerEvent('pointerdown', o)); el.dispatchEvent(new MouseEvent('mousedown', o));
+       const r = document.caretRangeFromPoint(x, y); const s = document.getSelection(); s.removeAllRanges(); s.addRange(r);
+       el.dispatchEvent(new PointerEvent('pointerup', o)); el.dispatchEvent(new MouseEvent('mouseup', o)); el.dispatchEvent(new MouseEvent('click', o));`,
+      x,
+      y,
+    );
+  }
+
+  /** Mouse wheel over a point (scrolls the scrollable element under it). */
+  async scrollAt(x, y, deltaY) {
+    if (!EMBEDDED) return this.wheel(x, y, deltaY);
+    await this.exec(
+      `const [x, y, dy] = arguments; let el = document.elementFromPoint(x, y);
+       el.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, clientX: x, clientY: y, deltaY: dy }));
+       while (el && !(el.scrollHeight > el.clientHeight && /(auto|scroll)/.test(getComputedStyle(el).overflowY))) el = el.parentElement;
+       (el || document.scrollingElement).scrollBy(0, dy);`,
+      x,
+      y,
+      deltaY,
+    );
+  }
+
+  /** Moves the mouse over a point (hover). */
+  async hover(x, y) {
+    await this.pointer([{ type: "pointerMove", x, y, origin: "viewport" }]);
+    if (EMBEDDED) {
+      await this.exec(
+        `const [x, y] = arguments; const el = document.elementFromPoint(x, y);
+         for (const t of ['pointerover', 'mouseover']) el.dispatchEvent(new MouseEvent(t, { bubbles: true, clientX: x, clientY: y }));`,
+        x,
+        y,
+      );
+    }
+  }
+
+  /** Replaces the value of a text field as typed text (selected content is replaced). */
+  async typeInto(css, text) {
+    if (!EMBEDDED) {
+      await this.exec("const i=document.querySelector(arguments[0]); i.focus(); i.select();", css);
+      return this.sendKeys(await this.find(css), text);
+    }
+    await this.exec(
+      `const [css, text] = arguments; const i = document.querySelector(css); i.focus(); i.select();
+       if (!document.execCommand('insertText', false, text)) {
+         Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, text);
+         i.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
+       }`,
+      css,
+      text,
+    );
+  }
+
   async wheel(x, y, deltaY) {
     await this.req("POST", this.s("/actions"), {
       actions: [{ type: "wheel", id: "wheel", actions: [{ type: "scroll", x, y, deltaX: 0, deltaY, duration: 100 }] }],
@@ -221,9 +346,7 @@ export class App {
       return;
     }
     if (kill) {
-      try {
-        execSync("taskkill /F /IM markdown-editor.exe", { stdio: "ignore" });
-      } catch {}
+      killAll();
     } else {
       await this.req("DELETE", this.s("")).catch(() => {});
     }

@@ -314,6 +314,15 @@ pub fn save_file(path: &Path, content: &str, enc: Encoding, le: LineEnding, expe
         if meta.permissions().readonly() {
             return Err(FsError::new("readonly", "Plik jest oznaczony jako tylko do odczytu."));
         }
+        // macOS: Finder's "Locked" (uchg) and append-only flags block replacing the file.
+        #[cfg(target_os = "macos")]
+        {
+            use std::os::macos::fs::MetadataExt;
+            const LOCK_FLAGS: u32 = 0x2 | 0x4 | 0x20000 | 0x40000; // UF_IMMUTABLE | UF_APPEND | SF_IMMUTABLE | SF_APPEND
+            if meta.st_flags() & LOCK_FLAGS != 0 {
+                return Err(FsError::new("locked", "Plik jest zablokowany (opcja „Zablokowany” w Finderze lub flaga systemowa). Oryginalny plik pozostał bez zmian."));
+            }
+        }
     }
 
     let tmp = temp_name(&target, "mde-tmp");
@@ -676,6 +685,20 @@ mod tests {
         save_file(&p, "b", Encoding::Utf8, LineEnding::Lf, &Expect::Any).unwrap();
         let out = std::process::Command::new("xattr").args(["-p", "pl.mde.test"]).arg(&p).output().unwrap();
         assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "zachowaj");
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn macos_finder_locked_file_is_not_replaced_and_leaves_no_temp_file() {
+        let d = dir();
+        let p = d.path().join("zablokowany.md");
+        fs::write(&p, "oryginał").unwrap();
+        assert!(std::process::Command::new("chflags").arg("uchg").arg(&p).status().unwrap().success());
+        let e = save_file(&p, "nowa", Encoding::Utf8, LineEnding::Lf, &Expect::Any).unwrap_err();
+        let _ = std::process::Command::new("chflags").arg("nouchg").arg(&p).status();
+        assert_eq!(e.kind, "locked");
+        assert_eq!(fs::read_to_string(&p).unwrap(), "oryginał");
+        assert_eq!(fs::read_dir(d.path()).unwrap().count(), 1, "pliki tymczasowe");
     }
 
     #[test]
