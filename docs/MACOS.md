@@ -32,7 +32,9 @@ Repozytorium jest prywatne: minuty macOS zużywają bezpłatny limit konta (macO
 & "C:\Program Files\GitHub CLI\gh.exe" api "users/pawel-kowalczuk/settings/billing/usage/summary" -H "X-GitHub-Api-Version: 2026-03-10"
 ```
 
-Wymaga zakresu `user` tokenu GitHub CLI (`gh auth refresh -h github.com -s user` – autoryzuje użytkownik). Jeżeli nie da się potwierdzić, że uruchomienie nie spowoduje kosztów – **nie uruchamiaj** workflow i poinformuj użytkownika. Nie używaj runnerów `-xlarge`/`-large` (zawsze płatne).
+Stan na 2026-11-28: nawet z zakresem `user` endpointy rozliczeń zwracają dla tokenu GitHub CLI błąd 400/403, więc zużycia nie da się odczytać automatycznie. Użytkownik potwierdził (2026-11-28): konto **GitHub Free bez metody płatności** – po wyczerpaniu limitu zadania są blokowane, bez opłat. Jeżeli to się zmieni (dodana karta), przed uruchomieniem wymagany jest budżet Actions 0 USD z blokadą. W razie wątpliwości poproś użytkownika o sprawdzenie stron `github.com/settings/billing/usage` i `.../payment_information`. Jeżeli nie da się potwierdzić, że uruchomienie nie spowoduje kosztów – **nie uruchamiaj** workflow i poinformuj użytkownika. Nie używaj runnerów `-xlarge`/`-large` (zawsze płatne).
+
+Orientacyjny koszt: pełne uruchomienie (E2E + DMG) ok. 14 min z cache, ok. 13–14 min bez cache; uruchomienie tylko wybranych testów E2E bez DMG 3–5 min. Środowisko `macos-26`: macOS 26.7.2, arm64, Apple M2 Pro (Virtual), ekran 1024×768.
 
 ## 3. Uruchomienie workflow (wyłącznie ręcznie)
 

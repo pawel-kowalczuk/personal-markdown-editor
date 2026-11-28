@@ -45,6 +45,12 @@ Specyfikacja: `docs/SPEC.md`. Aktualizowany po każdym istotnym etapie.
 ## Wersja 1.0.6
 - [x] Kolory w trzech kolumnach (bez przewijania), token `tooltipBg` i opcja „Tło tooltipów”. 89 Vitest, 16 Rust, 31/31 E2E (release).
 
+## Wersja 1.0.7 (Windows + pierwsza wersja macOS)
+- [x] Adaptacja do macOS Apple Silicon (zapis, Kosz, FSEvents, Finder, menu, skróty ⌘, ścieżki POSIX, fonty CoreText, okno bez czekania na klatkę animacji).
+- [x] Mechanizmy testowe tylko w buildzie testowym (`npm run build:e2e`), wbudowany serwer WebDriver dla macOS (i opcjonalnie Windows).
+- [x] Workflow `macOS (ręcznie)`; 7 uruchomień, finalne 34/34 E2E + weryfikacja DMG. Windows: 32/32 E2E (oba sterowniki), instalator 1.0.7.
+- [x] Wydanie v1.0.7 w GitHub Releases z instalatorem Windows i DMG.
+
 ## Pozostałe (wymagają ingerencji w system lub ręcznej akcji)
 - Test przy fizycznie odłączonej sieci, systemowe skalowanie Windows, instalacja na systemie bez WebView2.
 

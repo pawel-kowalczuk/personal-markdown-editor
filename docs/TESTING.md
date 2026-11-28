@@ -1,11 +1,11 @@
 # Testy i wyniki
 
-Środowisko: Windows 10 Home 19045, i7-6700K (4C/8T), 32 GB RAM, WebView2 158.0.4370.45, skalowanie 100%. Data: 2026-11-28. Wersja: **1.0.6**.
+Środowisko: Windows 10 Home 19045, i7-6700K (4C/8T), 32 GB RAM, WebView2 158.0.4370.45, skalowanie 100%. Data: 2026-11-28. Wersja: **1.0.7** (Windows i macOS; wyniki macOS w sekcji „Wersja 1.0.7 – Windows i macOS”).
 
 ## Uruchamianie
 
 ```powershell
-npm test                      # Vitest (89 testów: mapowanie zaznaczeń, komendy, ustawienia, URL, render)
+npm test                      # Vitest (95 testów: mapowanie zaznaczeń, komendy, ustawienia, URL, render)
 npm run test:rust             # cargo test (16 testów: zapis, kodowania, konflikty, blokady, junction, mdasset)
 npm run testdata              # dane wydajnościowe w test-data/generated
 node tests/e2e/run.mjs        # 31 scenariuszy WebDriver na prawdziwej aplikacji (MDE_EXE = inny exe)
@@ -15,6 +15,42 @@ node tests/e2e/upgrade-check.mjs <exe> <kopia-danych>   # wczytanie ustawień/se
 powershell -File scripts/upgrade-snapshot.ps1 -Out <plik.json>   # stan instalacji/danych/rejestru przed i po aktualizacji
 ```
 E2E wymaga `tauri-driver` (`cargo install tauri-driver`) i `msedgedriver.exe` w wersji WebView2 w `tests/e2e/.work/driver/`. Wszystkie testy plikowe działają na fiksturach w `tests/e2e/.work` z osobnym katalogiem danych (`MDE_DATA_DIR`).
+
+## Wersja 1.0.7 – Windows i macOS (commit wydania `9921282`)
+
+Rodzaje testów są rozdzielone; wynik dotyczy wyłącznie wymienionego zestawu.
+
+| Rodzaj | Windows 10 (lokalnie) | macOS 26.7.2 ARM64 (GitHub Actions, run 46184117103) |
+|---|---|---|
+| Testy jednostkowe/frontendu – TypeScript + Vitest (jsdom) | **95/95 PASS** | **95/95 PASS** |
+| Testy jednostkowe Rust (`cargo test`) | **16/16 PASS** | **17/17 PASS** (w tym testy tylko dla macOS: zachowanie uprawnień i xattr, blokada Findera, brak nadpisania nowego pliku) |
+| Testy działającej aplikacji desktopowej (E2E, WebDriver, build testowy) | **32/32 PASS** przez tauri-driver/msedgedriver (natywne wejście WebView2) i **32/32 PASS** przez wbudowany serwer WebDriver; 2 scenariusze tylko dla macOS pominięte | **34/34 PASS** w WKWebView przez wbudowany serwer WebDriver (`tauri-plugin-wdio-webdriver` 1.5.1 – dostawca `embedded` z `@wdio/tauri-service`) |
+| Testy finalnego pakietu | instalator NSIS zbudowany `npm run bundle`; brak mechanizmów testowych w pliku programu (0 wystąpień); skrypt instalatora bez zmian od 1.0.5 (scenariusze aktualizacji sprawdzone przy 1.0.5) | `scripts/macos-verify-dmg.sh`: SHA-256, `hdiutil verify` (UDZO, CRC32 poprawne), `lipo` = arm64, `codesign --verify --deep --strict` (ad hoc, także po skopiowaniu), Info.plist (1.0.7, minimum 14.0, `.md`/`.markdown` z `LSHandlerRank = Alternate`), brak serwera WebDriver w uruchomionej aplikacji, kopiowanie do `/Applications`, uruchomienie z dokumentem, zrzut ekranu, zakończenie przez Apple Event – **PASS**; `spctl`: *rejected* (oczekiwane bez notaryzacji) |
+
+**Testowanie graficzne na macOS (faktycznie wykonane):** aplikacja działała w sesji graficznej runnera (okno widoczne, fokus, ok. 61 klatek/s). Interfejs był sprawdzany przez DOM i obliczone style (motywy, kolory, układ, tooltipy, menu, okna dialogowe), a zrzuty ekranu wykonano przez WebDriver (`WKWebView takeSnapshot`) oraz `screencapture` całego ekranu: [`docs/screenshots/macos/`](screenshots/macos/) – Deep Dark z synchronizacją zaznaczenia, Dark, ustawienia kolorów, lista skrótów (⌘), aplikacja z DMG uruchomiona z `/Applications` (z menu systemowym). Nie oceniano automatycznie wyglądu na podstawie pikseli.
+
+**Ograniczenia testów na macOS (rzeczywiste):**
+- Wbudowany serwer WebDriver wysyła zdarzenia DOM, nie natywne zdarzenia systemu. Dwuklik/zaznaczanie myszą, kółko, najechanie kursorem, kliknięcie i wpisywanie w pola są w tym trybie emulowane w `tests/e2e/driver.mjs` (zaznaczenie przez Selection API, przewinięcie elementu, zdarzenia mouseover, `execCommand('insertText')`). Logika aplikacji reagująca na te zdarzenia jest testowana; natywne przetwarzanie wejścia przez WKWebView – nie. Te same scenariusze z natywnym wejściem przechodzą w Windows (tauri-driver).
+- Skróty klawiaturowe (⌘ itd.) są testowane jako zdarzenia klawiatury w stronie; skróty menu systemowego macOS (⌘Q, ⌘H, Edycja → Kopiuj/Wklej) nie były wywoływane natywnie. Zakończenie aplikacji przez Apple Event „quit” – sprawdzone.
+- Otwieranie z Findera sprawdzono równoważnym poleceniem `open -a <aplikacja> <plik>` (ten sam Apple Event `odoc`), nie przez klikanie w oknie Findera.
+- Ekran runnera ma 1024×768, więc okno nie osiąga standardowego rozmiaru 1400×900: układ kolorów sprawdzono w wariancie dwukolumnowym (dla wąskich okien); układu trzech kolumn bez przewijania nie dało się sprawdzić na macOS (jest sprawdzony w Windows).
+- Nie testowano: pierwszego uruchomienia pakietu pobranego z internetu (kwarantanna/Gatekeeper „Otwórz mimo to” – wymaga interakcji użytkownika), Retina/skalowania (ekran runnera dpr = 1), wydajności na dużych plikach, pracy offline na macOS, innych wersji macOS niż 26.7.2.
+
+**Uruchomienia GitHub Actions (runner `macos-26`, standardowy, Apple M2 Pro (Virtual), Xcode 26.6, obraz 20261123.0526.1):**
+
+| Nr | Run | Zakres | Czas | Wynik |
+|---|---|---|---|---|
+| 1 | 46180705183 | pełny (bez cache) | 13 min 9 s | E2E 20/33, DMG zbudowany |
+| 2 | 46182241660 | E2E: wybrane + DMG | 5 min 22 s | E2E 14/20, weryfikacja DMG PASS |
+| 3 | 46182838165 | omyłkowy (stary commit) | 11 s | anulowany |
+| 4 | 46182886440 | diagnostyka X0, E5 | 2 min 51 s | diagnoza środowiska |
+| 5 | 46183299425 | diagnostyka X0, E5, C4 | 2 min 24 s | wykryty błąd pokazywania okna |
+| 6 | 46183605861 | E2E: C4, grupy D i E | 4 min 18 s | 19/19 PASS |
+| 7 | 46184117103 | **pełny – wydanie 1.0.7** | 13 min 32 s | 95 + 17 + **34/34** + DMG PASS |
+
+Łącznie 7 uruchomień, ok. 42 min czasu zadań (rozliczane z zaokrągleniem w górę do pełnych minut na zadanie: ok. 46 min macOS ≈ 2,85 USD z 12 USD miesięcznie wliczonych w GitHub Free według cennika 0,062 USD/min). Konto bez metody płatności – po wyczerpaniu limitu zadania są blokowane, bez opłat. Dokładnego zużycia nie udało się odczytać przez API (`/settings/billing/usage` zwraca 400/403 dla tokenu GitHub CLI) – wartości są wyliczone z czasów zadań.
+
+**Błędy wykryte i poprawione podczas testów macOS:** okno pojawiało się dopiero po ok. 4 s (WKWebView nie wykonuje `requestAnimationFrame` dla niepokazanego okna); zmiana nazwy pliku przez inny program nie była rozpoznawana (FSEvents bez par From/To); przy pliku z blokadą Findera pozostawał plik tymczasowy (dziedziczył flagę `uchg`).
 
 ## Wyniki
 

@@ -20,10 +20,13 @@ Instalatory nie są podpisane cyfrowo (Windows SmartScreen może wyświetlić os
 | 1.0.4 | `Markdown editor by Paweł Kowalczuk_1.0.4_x64-setup.exe` | 4.16 MB | `FFDA72A19CA5DAEFD878137F80A5E22ADC188B7B01893D2364A8575E3069C979` | Przycisk „+” za ostatnią zakładką tworzy nowy dokument; stabilniejsze przekazanie zaznaczenia z podglądu do edytora. |
 | 1.0.5 | `Markdown editor by Paweł Kowalczuk_1.0.5_x64-setup.exe` | 4.16 MB | `8C56D970A1BDBCF40A934DF7452118AF7AA3C1A9FA96F6753972DF2AA5645417` | Uproszczona aktualizacja: przy wykrytej wcześniejszej wersji ekran „Aktualizacja” z przyciskiem „Aktualizuj” (bez pytania o odinstalowanie i bez wyboru folderu). |
 | 1.0.6 | `Markdown editor by Paweł Kowalczuk_1.0.6_x64-setup.exe` | 4.16 MB | `1CFC288BF1760620960DCF23AACBAA86C01CCE61CAE84AAC51A3F49875681E4F` | Ustawienia → Kolory w trzech kolumnach (bez przewijania przy standardowym rozmiarze okna); jaśniejsze tło tooltipów i nowa opcja „Tło tooltipów”. |
+| 1.0.7 | `Markdown editor by Paweł Kowalczuk_1.0.7_x64-setup.exe` | 4.16 MB | `242567C4F1C6917E5087936B0269466C57C94EE8C11EFC716333C56AB6553A85` | Wspólna wersja z pierwszym wydaniem macOS; mechanizmy testowe tylko w buildzie testowym; działanie w Windows bez zmian. |
 
 ## macOS (`release/macos/`)
 
-Brak wydań (obsługa macOS w przygotowaniu).
+| Wersja | Plik | Rozmiar | SHA-256 | Zmiany |
+|---|---|---|---|---|
+| 1.0.7 | `Markdown editor by Paweł Kowalczuk_1.0.7_aarch64.dmg` | 4.64 MB | `412350D549173478E986018669D893A22A380A3FBDE7ADD0933D88189DD94EE4` | Pierwsze wydanie macOS (Apple Silicon/ARM64, macOS 14+), podpis ad hoc bez notaryzacji; zbudowane i przetestowane w GitHub Actions (run 46184117103, macOS 26.7.2). Pierwsze uruchomienie: `docs/MACOS.md`, sekcja 6. |
 
 ## GitHub Releases
 
@@ -38,3 +41,4 @@ W GitHub Releases pliki mają nazwy ASCII (GitHub zamienia spacje i polskie znak
 | 1.0.4 | `v1.0.4` | `5afa829` |
 | 1.0.5 | `v1.0.5` | `97c25ff` |
 | 1.0.6 | `v1.0.6` | `da431b7` |
+| 1.0.7 (Windows + macOS) | `v1.0.7` | `9921282` |
