@@ -1396,6 +1396,15 @@ test("X0", "Diagnostyka", "Diagnostyka środowiska: widoczność okna, fokus, kl
       await sleep(800);
       out[name] = { err, ...(await probe()) };
     }
+    // Does focus/selection survive between two WebDriver commands?
+    out.focusSameCommand = await app.exec("window.__MDE__.setSelection(1, 2); const v = document.activeElement; return v && v.className");
+    out.focusNextCommand = await app.exec("const v = document.activeElement; return v && v.className");
+    await sleep(300);
+    out.focusAfter300ms = await app.exec("const v = document.activeElement; return v && v.className");
+    out.selSameCommand = await app.exec("const h = document.querySelector('.md h1'); const r = document.createRange(); r.selectNodeContents(h); const s = getSelection(); s.removeAllRanges(); s.addRange(r); return s.toString()");
+    out.selNextCommand = await app.exec("return getSelection().toString()");
+    out.focusNoHooks = await app.exec("document.querySelector('.cm-content').focus(); return document.activeElement.className");
+    out.focusNoHooksNext = await app.exec("return document.activeElement.className");
     console.log("\n    X0 " + JSON.stringify(out));
     writeFileSync(join(WORK, "diagnostics-macos.json"), JSON.stringify(out, null, 2));
   } finally {

@@ -205,7 +205,19 @@ export class App {
   }
 
   click(el) {
-    return this.req("POST", this.s(`/element/${el}/click`), {});
+    if (!EMBEDDED) return this.req("POST", this.s(`/element/${el}/click`), {});
+    // The embedded driver's click ends with el.focus(), which a real click on a button does
+    // not do (it would steal focus from the editor). Emulate a user click instead: mouse
+    // events at the element's centre; only text fields/editable content take focus.
+    return this.exec(
+      `const el = arguments[0]; el.scrollIntoView({ block: 'nearest' }); const r = el.getBoundingClientRect();
+       const o = { bubbles: true, cancelable: true, composed: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, button: 0, detail: 1 };
+       el.dispatchEvent(new PointerEvent('pointerdown', o)); const down = el.dispatchEvent(new MouseEvent('mousedown', o));
+       const editable = el.isContentEditable || el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement;
+       if (down && editable) el.focus();
+       el.dispatchEvent(new PointerEvent('pointerup', o)); el.dispatchEvent(new MouseEvent('mouseup', o)); el.dispatchEvent(new MouseEvent('click', o));`,
+      { "element-6066-11e4-a52e-4f735466cecf": el },
+    );
   }
 
   sendKeys(el, text) {
