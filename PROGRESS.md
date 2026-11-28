@@ -36,6 +36,9 @@ Specyfikacja: `docs/SPEC.md`. Aktualizowany po każdym istotnym etapie.
 ## Wersja 1.0.3
 - [x] Strona Kolory pogrupowana według miejsc w oknie, opisy kolorów w podpowiedziach. Testy: 89 Vitest, 16 Rust, 29/29 E2E (release).
 
+## Wersja 1.0.4
+- [x] Przycisk „+” za ostatnią zakładką (`src/ui/TabBar.tsx`, `newDocument({ atEnd })`), poprawka wyścigu zaznaczenia podglądu. Testy: 89 Vitest, 16 Rust, 30/30 E2E (release).
+
 ## Pozostałe (wymagają ingerencji w system lub ręcznej akcji)
 - Test przy fizycznie odłączonej sieci, systemowe skalowanie Windows, instalacja na systemie bez WebView2.
 

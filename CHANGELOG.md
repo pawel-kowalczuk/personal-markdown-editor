@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.4 — 2026-11-28
+
+### Dodano
+- Przycisk „+” na pasku zakładek, bezpośrednio za ostatnią zakładką: jednym kliknięciem tworzy nowy dokument na końcu paska i otwiera go w aktywnej zakładce z kursorem w edytorze (podpowiedź: „Nowy dokument”, Ctrl+N). Przycisk jest widoczny tylko przy co najmniej jednym otwartym dokumencie; bez dokumentów pozostaje ekran z przyciskiem „Nowy dokument”.
+
+### Poprawiono
+- Zaznaczenie w podglądzie wykonane, gdy fokus był jeszcze w edytorze, mogło sporadycznie znikać podczas przekazywania fokusu – jest teraz przywracane.
+
 ## 1.0.3 — 2026-11-28
 
 ### Zmieniono

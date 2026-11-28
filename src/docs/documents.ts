@@ -82,12 +82,12 @@ function nextUntitled(): number {
   return n;
 }
 
-function addDoc(meta: DocMeta, rt: DocRuntime, activate = true): void {
+function addDoc(meta: DocMeta, rt: DocRuntime, activate = true, atEnd = false): void {
   runtime.set(meta.id, rt);
   setApp((s) => {
     const idx = s.docs.findIndex((d) => d.id === s.activeId);
     const docs = [...s.docs];
-    docs.splice(idx >= 0 ? idx + 1 : docs.length, 0, meta);
+    docs.splice(idx >= 0 && !atEnd ? idx + 1 : docs.length, 0, meta);
     return { docs };
   });
   if (activate) activateDoc(meta.id);
@@ -114,7 +114,8 @@ function makeRuntime(text: string, diskHash: string | null, untitledNo = 0): Doc
   };
 }
 
-export function newDocument(content = "", opts?: { id?: string; name?: string; activate?: boolean }): string {
+/** Creates an untitled document; by default next to the active tab, `atEnd` puts it after the last tab. */
+export function newDocument(content = "", opts?: { id?: string; name?: string; activate?: boolean; atEnd?: boolean }): string {
   const n = nextUntitled();
   const id = opts?.id ?? newId();
   const rt = makeRuntime("", null, n);
@@ -132,7 +133,7 @@ export function newDocument(content = "", opts?: { id?: string; name?: string; a
     conflict: null,
     notice: null,
   };
-  addDoc(meta, rt, opts?.activate ?? true);
+  addDoc(meta, rt, opts?.activate ?? true, opts?.atEnd ?? false);
   return id;
 }
 

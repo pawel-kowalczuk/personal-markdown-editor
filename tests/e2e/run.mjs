@@ -1067,6 +1067,42 @@ test("E4", "Ustawienia", "Motywy własne: zapis zmian przyciskiem, Zapisz jako n
   }
 });
 
+test("E5", "Interfejs", "Przycisk „+” za ostatnią zakładką: widoczny tylko przy otwartych dokumentach, jednym kliknięciem tworzy nowy aktywny dokument na końcu", async () => {
+  const dir = fixtureDir("E5");
+  const a = join(dir, "a.md");
+  const b = join(dir, "b.md");
+  writeFileSync(a, "a\n");
+  writeFileSync(b, "b\n");
+  const { app } = await launch("E5", { dir });
+  try {
+    // No documents: no tab bar / button, the empty screen offers "Nowy dokument".
+    eq(await app.exec("return !!document.querySelector('.tab-new')"), false, "brak przycisku bez dokumentów");
+    assert(await app.exec("return [...document.querySelectorAll('.empty-state .btn')].some(b => b.textContent === 'Nowy dokument')"), "ekran pusty bez zmian");
+    await app.hook("openFile", a);
+    await app.hook("openFile", b);
+    await app.hook("run", "tab.prev"); // activate the first tab: the new one must still go to the end
+    const pos = await app.exec(`const bar=document.querySelector('.tabbar'); const kids=[...bar.children].filter(e=>e.matches('.tab, .tab-new')); return kids.map(e=>e.className.split(' ')[0])`);
+    eq(pos, ["tab", "tab", "tab-new"], "przycisk bezpośrednio za ostatnią zakładką");
+    eq(await app.exec("const t=document.querySelector('.tab-new'); return [t.dataset.tip, t.dataset.kbd, t.getAttribute('aria-label')]"), ["Nowy dokument", "Ctrl+N", "Nowy dokument"], "podpowiedź");
+    await app.click(await app.find(".tab-new"));
+    await sleep(300);
+    const st = await app.state();
+    eq(st.docs.map((d) => d.name), ["a.md", "b.md", "Bez tytułu 1"], "nowy dokument na końcu");
+    eq(st.docs.find((d) => d.id === st.activeId).name, "Bez tytułu 1", "nowy dokument aktywny");
+    eq([await app.hook("text"), (await app.hook("selection")).hasFocus], ["", true], "pusty dokument, edytor gotowy do pisania");
+    await app.keys(["Tekst"]);
+    eq(await app.hook("text"), "Tekst", "pisanie od razu po kliknięciu");
+    // Closing all documents hides the button again.
+    await app.hook("run", "file.closeAll");
+    await app.waitFor(async () => (await app.state()).dialogs.length > 0, 3000);
+    await app.hook("answerDialog", "discard");
+    await sleep(300);
+    eq([(await app.state()).docs.length, await app.exec("return !!document.querySelector('.tab-new')")], [0, false], "po zamknięciu wszystkich – brak przycisku");
+  } finally {
+    await app.stop(true);
+  }
+});
+
 test("E2", "Sesja", "Przywracanie sesji: folder, zakładki, kolejność, aktywna zakładka, kursor", async () => {
   const dir = fixtureDir("E2");
   const dataDir = join(dir, ".appdata");

@@ -1,9 +1,10 @@
 import { useRef, useState } from "react";
-import { X, Circle } from "lucide-react";
+import { X, Circle, Plus } from "lucide-react";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { useApp } from "../state/store";
-import { activateDoc, closeDoc, closeDocs, closeOthers, moveTab, saveDoc } from "../docs/documents";
+import { activateDoc, closeDoc, closeDocs, closeOthers, moveTab, newDocument, saveDoc } from "../docs/documents";
+import { getView } from "../docs/runtime";
 import { useContextMenu } from "./Menu";
 
 export function TabBar() {
@@ -109,6 +110,21 @@ export function TabBar() {
           </div>
         );
       })}
+      <button
+        className="tab-new"
+        data-tip="Nowy dokument"
+        data-kbd="Ctrl+N"
+        aria-label="Nowy dokument"
+        onClick={() => {
+          newDocument("", { atEnd: true });
+          requestAnimationFrame(() => {
+            barRef.current?.scrollTo({ left: barRef.current.scrollWidth });
+            getView()?.focus();
+          });
+        }}
+      >
+        <Plus size={15} />
+      </button>
       {ctx.node}
     </div>
   );

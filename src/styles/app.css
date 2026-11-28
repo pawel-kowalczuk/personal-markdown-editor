@@ -1041,3 +1041,27 @@ input[type="checkbox"].check {
 .color-label {
   cursor: help;
 }
+
+/* "+" after the last tab: new document */
+.tab-new {
+  flex: none;
+  align-self: center;
+  width: 26px;
+  height: 24px;
+  margin: 0 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-muted);
+}
+.tab-new:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.tab-new:active {
+  background: var(--tool-active);
+  color: var(--text-strong);
+}

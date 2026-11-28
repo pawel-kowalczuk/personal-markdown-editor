@@ -212,12 +212,28 @@ export function PreviewPane({ style }: { style: React.CSSProperties }) {
       if (!needSel && !src && !v.state.field(syncHighlightField).size) return;
       // A focused editor would write its (collapsed) selection into the DOM and erase the
       // preview selection: the preview is the active pane now, so it takes the focus.
+      const handover = v.hasFocus && !r.collapsed;
+      const saved = handover ? r.cloneRange() : null;
       if (v.hasFocus) scroller.focus({ preventScroll: true });
       fromPreview = true;
       try {
         v.dispatch({ ...(needSel ? { selection: EditorSelection.cursor(collapseTo) } : {}), effects });
       } finally {
         fromPreview = false;
+      }
+      // During the focus handover the editor may still reset the document selection in
+      // its own selectionchange handling; restore the user's preview selection if that
+      // happened while the preview kept the focus.
+      if (saved) {
+        requestAnimationFrame(() => {
+          const now = document.getSelection();
+          if (!now || document.activeElement !== scroller) return;
+          const inPreview = now.rangeCount > 0 && md.contains(now.getRangeAt(0).commonAncestorContainer) && !now.isCollapsed;
+          if (!inPreview && saved.startContainer.isConnected) {
+            now.removeAllRanges();
+            now.addRange(saved);
+          }
+        });
       }
     };
     document.addEventListener("selectionchange", onSelChange);

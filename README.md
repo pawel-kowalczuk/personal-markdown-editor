@@ -2,7 +2,7 @@
 
 Lokalny, szybki edytor plików Markdown dla Windows 10/11 (x64) z podglądem na żywo i dwukierunkową synchronizacją zaznaczenia oraz przewijania. Działa bez internetu, kont i subskrypcji. Pracuje bezpośrednio na plikach `.md` na dysku — nie ma własnego formatu ani bazy danych.
 
-Wersja: **1.0.3** · Instalator: [`release/`](release/) · Dokumentacja techniczna: [`docs/TECHNICAL.md`](docs/TECHNICAL.md) · Testy: [`docs/TESTING.md`](docs/TESTING.md)
+Wersja: **1.0.4** · Instalator: [`release/`](release/) · Dokumentacja techniczna: [`docs/TECHNICAL.md`](docs/TECHNICAL.md) · Testy: [`docs/TESTING.md`](docs/TESTING.md)
 
 ## Funkcje
 
@@ -13,7 +13,7 @@ Wersja: **1.0.3** · Instalator: [`release/`](release/) · Dokumentacja technicz
 - **Interaktywne checklisty**: kliknięcie pola w podglądzie zmienia `[ ]`/`[x]` w źródle (z cofaniem; bez automatycznego zapisu).
 - **Struktura dokumentu**: hierarchia nagłówków (także Setext), zwijanie sekcji, wyróżnienie bieżącej sekcji, kliknięcie przenosi edytor i podgląd.
 - **Pliki i foldery**: drzewo z leniwym wczytywaniem, wyszukiwanie po nazwie, tworzenie/zmiana nazwy/usuwanie do Kosza, „Pokaż w Eksploratorze”, kopiowanie ścieżki, przeciąganie plików i folderów z Eksploratora, ostatnie pliki i foldery, automatyczne odświeżanie.
-- **Zakładki**: przeciąganie kolejności, zamykanie (pojedynczo, pozostałe, wszystkie), gwiazdka przy niezapisanych (`plik.md*`), zachowanie historii cofania, kursora i przewinięcia.
+- **Zakładki**: przycisk „+” za ostatnią zakładką (nowy dokument jednym kliknięciem), przeciąganie kolejności, zamykanie (pojedynczo, pozostałe, wszystkie), gwiazdka przy niezapisanych (`plik.md*`), zachowanie historii cofania, kursora i przewinięcia.
 - **Bezpieczny zapis**: plik tymczasowy + atomowa zamiana systemowa, weryfikacja wersji na dysku tuż przed zapisem, zachowanie kodowania (UTF-8 z BOM/bez BOM) i zakończeń wierszy (LF/CRLF), brak zapisu niezmienionej treści.
 - **Zmiany zewnętrzne** (np. przez agentów AI): automatyczne odświeżenie niezmienionego dokumentu, czytelny konflikt przy lokalnych zmianach (wczytaj / zachowaj / zapisz jako / nadpisz), informacja o usunięciu lub przeniesieniu pliku.
 - **Sesja i odzyskiwanie**: przywracanie folderu, zakładek i pozycji; kopie robocze niezapisanych dokumentów (także nigdy niezapisanych) co 3 s w katalogu danych aplikacji i ich odzyskanie po awarii.
@@ -22,7 +22,7 @@ Wersja: **1.0.3** · Instalator: [`release/`](release/) · Dokumentacja technicz
 
 ## Instalacja
 
-1. Uruchom najnowszy instalator z `release/` (obecnie `Markdown editor by Paweł Kowalczuk_1.0.3_x64-setup.exe`; wszystkie wydania i ich sumy kontrolne: [`release/RELEASES.md`](release/RELEASES.md)). Aktualizacja wcześniejszej wersji: uruchom nowy instalator na istniejącej instalacji – ustawienia, sesja, kopie robocze i skojarzenia plików zostają zachowane.
+1. Uruchom najnowszy instalator z `release/` (obecnie `Markdown editor by Paweł Kowalczuk_1.0.4_x64-setup.exe`; wszystkie wydania i ich sumy kontrolne: [`release/RELEASES.md`](release/RELEASES.md)). Aktualizacja wcześniejszej wersji: uruchom nowy instalator na istniejącej instalacji – ustawienia, sesja, kopie robocze i skojarzenia plików zostają zachowane.
 2. Instalator nie wymaga uprawnień administratora (instalacja dla bieżącego użytkownika w `%LOCALAPPDATA%\Programs`).
 3. Jeśli w systemie brakuje Microsoft Edge WebView2 (Windows 11 i aktualny Windows 10 mają go wbudowanego), instalator pobierze go z serwerów Microsoft — tylko w tym przypadku potrzebny jest internet.
 4. Na ostatniej stronie instalatora można zaznaczyć utworzenie skrótu na pulpicie.
