@@ -1,6 +1,6 @@
 # Testy i wyniki
 
-Środowisko: Windows 10 Home 19045, i7-6700K (4C/8T), 32 GB RAM, WebView2 158.0.4370.45, skalowanie 100%. Data: 2026-11-28. Wersja: **1.0.7** (Windows i macOS; wyniki macOS w sekcji „Wersja 1.0.7 – Windows i macOS”).
+Środowisko: Windows 10 Home 19045, i7-6700K (4C/8T), 32 GB RAM, WebView2 158.0.4370.45, skalowanie 100%. Data: 2026-11-28. Wersja: **1.0.8** (Windows i macOS).
 
 ## Uruchamianie
 
@@ -15,6 +15,23 @@ node tests/e2e/upgrade-check.mjs <exe> <kopia-danych>   # wczytanie ustawień/se
 powershell -File scripts/upgrade-snapshot.ps1 -Out <plik.json>   # stan instalacji/danych/rejestru przed i po aktualizacji
 ```
 E2E wymaga `tauri-driver` (`cargo install tauri-driver`) i `msedgedriver.exe` w wersji WebView2 w `tests/e2e/.work/driver/`. Wszystkie testy plikowe działają na fiksturach w `tests/e2e/.work` z osobnym katalogiem danych (`MDE_DATA_DIR`).
+
+## Wersja 1.0.8 – okno ustawień (commit wydania `585c677`)
+
+Zakres testów dopasowany do zmiany (pozycjonowanie i przesuwanie okna ustawień); tolerancja pozycji w testach: 5 px.
+
+| Rodzaj | Windows 10 (lokalnie) | macOS 26.7.2 ARM64 (GitHub Actions) |
+|---|---|---|
+| Jednostkowe/frontend (Vitest) | **100/100** (nowe: `tests/unit/dialogPosition.test.ts` – centrowanie, ograniczenie do okna, małe okna, zmiana rozmiaru/skali, maks. wysokość) | **100/100** |
+| Rust | **16/16** | **17/17** |
+| E2E działającej aplikacji | pełny zestaw **33/33** (tauri-driver, natywne wejście); grupa E **8/8** także przez wbudowany WebDriver | grupa E (z E7), G1, G2, S1: **10/11** w run 46188651132 – E7 nie przeszedł z powodu oczekiwania testu (na ekranie 1024 px okno stoi przy lewej krawędzi, przesunięcie zostało poprawnie ograniczone); po poprawce testu **E7 PASS** w run 46189114650 (kod aplikacji bez zmian) |
+| Pakiet | instalator NSIS `npm run bundle`, brak mechanizmów testowych | weryfikacja DMG **PASS** (arm64, ad hoc, Info.plist 1.0.8, `/Applications`, uruchomienie) |
+
+E7 sprawdza: wyśrodkowanie w poziomie i w pionie względem wysokości strony „Kolory”, tę samą górną krawędź na wszystkich zakładkach przy różnych wysokościach, przesunięcie paskiem tytułu, brak przesunięcia przy przeciąganiu poza paskiem, ograniczenie do obszaru okna (prawo/dół, lewo/góra), stałą górną krawędź po przesunięciu i zmianie zakładki bez wychodzenia poza okno, zamknięcie przyciskiem w pasku tytułu i pozycję domyślną po ponownym otwarciu. Dwa rozmiary okna: 1400×900 (Windows) i 1024×645 (ekran runnera macOS). Zmiana skali systemu (DPI) – tylko testy jednostkowe (pozycje w pikselach CSS); okno nie było skalowane w trakcie E2E. Przeciąganie na macOS – zdarzenia DOM wbudowanego WebDrivera (bez natywnego wejścia).
+
+Uruchomienia GitHub Actions dla 1.0.8: 2 (run 46188651132 – 4 min 47 s, run 46189114650 – 2 min 28 s).
+
+Izolacja testów: build testowy ma identyfikator `pl.pawelkowalczuk.markdowneditor.e2e` – testy można uruchamiać przy otwartej zainstalowanej aplikacji (wcześniej wspólny identyfikator powodował przekazanie uruchomienia do niej przez mechanizm pojedynczej instancji).
 
 ## Wersja 1.0.7 – Windows i macOS (commit wydania `9921282`)
 

@@ -1,10 +1,10 @@
 ﻿Markdown editor by Paweł Kowalczuk
-Wersja: 1.0.7 (najnowsza; wszystkie wydania: RELEASES.md; commit 9921282, tag v1.0.7)
+Wersja: 1.0.8 (najnowsza; wszystkie wydania: RELEASES.md; commit 585c677, tag v1.0.8)
 
 Windows 10/11 x64
-Instalator: release/windows/Markdown editor by Paweł Kowalczuk_1.0.7_x64-setup.exe
+Instalator: release/windows/Markdown editor by Paweł Kowalczuk_1.0.8_x64-setup.exe
 Rozmiar: 4.16 MB
-SHA-256: 242567C4F1C6917E5087936B0269466C57C94EE8C11EFC716333C56AB6553A85
+SHA-256: 5CE998A22B503D0C31C4070F91B9F10E5686E6269DB75AF703043E12D0525B38
 Typ: NSIS, instalacja dla bieżącego użytkownika (bez uprawnień administratora)
 Aktualizacja: po wykryciu wcześniejszej wersji ekran „Aktualizacja” z przyciskiem „Aktualizuj” – folder instalacji, ustawienia, motywy, sesja, kopie robocze i skojarzenia plików są zachowywane
 Skojarzenie .md/.markdown: tylko „Otwórz za pomocą” (program domyślny nie jest zmieniany)
@@ -13,13 +13,13 @@ Podpis cyfrowy: brak (status Authenticode: NotSigned) – Windows SmartScreen mo
 Dane użytkownika: %LOCALAPPDATA%pl.pawelkowalczuk.markdowneditor
 
 macOS (Apple Silicon, ARM64), macOS 14+
-Pakiet: release/macos/Markdown editor by Paweł Kowalczuk_1.0.7_aarch64.dmg
+Pakiet: release/macos/Markdown editor by Paweł Kowalczuk_1.0.8_aarch64.dmg
 Rozmiar: 4.64 MB
-SHA-256: 412350D549173478E986018669D893A22A380A3FBDE7ADD0933D88189DD94EE4
+SHA-256: 8BC4696471A4229C1FCC02E7505FB2C11800B68A452DFF325A7A0F4BAF7339E3
 Podpis: ad hoc (bez certyfikatu Developer ID i bez notaryzacji) – pierwsze uruchomienie: „Otwórz mimo to” w Prywatność i ochrona
 Skojarzenie .md/.markdown: „Otwórz za pomocą” (LSHandlerRank = Alternate, program domyślny nie jest zmieniany)
 Dane użytkownika: ~/Library/Application Support/pl.pawelkowalczuk.markdowneditor
-Zbudowano: GitHub Actions, runner macos-26 (macOS 26.7.2 25G332, arm64), run 46184117103
+Zbudowano: GitHub Actions, runner macos-26 (macOS 26.7.2 25G332, arm64), run 46188651132
 
 Identyfikator aplikacji: pl.pawelkowalczuk.markdowneditor
-Weryfikacja: Windows – 95 Vitest, 16 Rust, E2E 32/32 (tauri-driver) i 32/32 (wbudowany serwer WebDriver) na commicie wydania; macOS – 95 Vitest, 17 Rust, E2E 34/34 w WKWebView, weryfikacja DMG (arm64, podpis, instalacja w /Applications, uruchomienie)
+Weryfikacja 1.0.8: Windows – 100 Vitest, 16 Rust, E2E 33/33 (tauri-driver; E7 także przez wbudowany WebDriver); macOS – 100 Vitest, 17 Rust, E2E grupa E + G1/G2/S1 (E7 po poprawce oczekiwania testu w run 46189114650), weryfikacja DMG PASS

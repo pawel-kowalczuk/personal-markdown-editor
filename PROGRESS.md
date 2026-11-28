@@ -51,6 +51,9 @@ Specyfikacja: `docs/SPEC.md`. Aktualizowany po każdym istotnym etapie.
 - [x] Workflow `macOS (ręcznie)`; 7 uruchomień, finalne 34/34 E2E + weryfikacja DMG. Windows: 32/32 E2E (oba sterowniki), instalator 1.0.7.
 - [x] Wydanie v1.0.7 w GitHub Releases z instalatorem Windows i DMG.
 
+## Wersja 1.0.8
+- [x] Okno ustawień: centrowanie wg sekcji „Kolory”, przesuwanie paskiem tytułu w granicach okna, pozycja domyślna przy otwarciu. Windows E2E 33/33, macOS grupa E + DMG; wydanie v1.0.8.
+
 ## Pozostałe (wymagają ingerencji w system lub ręcznej akcji)
 - Test przy fizycznie odłączonej sieci, systemowe skalowanie Windows, instalacja na systemie bez WebView2.
 
