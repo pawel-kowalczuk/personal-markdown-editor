@@ -1103,6 +1103,46 @@ test("E5", "Interfejs", "Przycisk „+” za ostatnią zakładką: widoczny tylk
   }
 });
 
+test("E6", "Ustawienia", "Kolory w trzech kolumnach bez przewijania przy standardowym rozmiarze okna; jaśniejsze tło tooltipów i opcja „Tło tooltipów”", async () => {
+  const dir = fixtureDir("E6");
+  const { app } = await launch("E6", { dir });
+  const cssVar = (n) => app.exec(`return getComputedStyle(document.documentElement).getPropertyValue('${n}').trim()`);
+  try {
+    await app.hook("run", "app.settings");
+    await sleep(150);
+    await app.exec("[...document.querySelectorAll('.settings-nav button')].find(b=>b.textContent==='Kolory').click()");
+    await sleep(300);
+    const layout = await app.exec(`const p=document.querySelector('.settings-page'); const g=document.querySelector('.color-grid');
+      return { vw: innerWidth, vh: innerHeight, scroll: p.scrollHeight - p.clientHeight, cols: getComputedStyle(g).gridTemplateColumns.split(' ').length };`);
+    assert(layout.vw >= 1380 && layout.vh >= 850, `standardowy rozmiar okna: ${JSON.stringify(layout)}`);
+    eq(layout.cols, 3, "trzy kolumny");
+    assert(layout.scroll <= 1, `strona kolorów przewija się o ${layout.scroll}px (okno ${layout.vw}×${layout.vh})`);
+    // Default tooltip background is lighter than menus/dialogs and used by the tooltip.
+    const [tip, menu] = [await cssVar("--tooltip-bg"), await cssVar("--menu-bg")];
+    const lum = (h) => { const n = parseInt(h.slice(1, 7), 16); return 0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255); };
+    assert(lum(tip) > lum(menu), `tooltip ${tip} jaśniejszy niż menu ${menu}`);
+    const p = await app.exec(`const e=[...document.querySelectorAll('.color-label')].find(x=>x.textContent.trim()==='Tło tooltipów'); const r=e.getBoundingClientRect(); return {x: Math.round(r.left+10), y: Math.round(r.top+r.height/2)}`);
+    await app.pointer([{ type: "pointerMove", x: p.x, y: p.y, origin: "viewport" }]);
+    await sleep(800);
+    const tipBg = await app.exec("const t=document.querySelector('.tooltip'); return t ? getComputedStyle(t).backgroundColor : null");
+    eq(tipBg, "rgb(48, 48, 54)", "tooltip używa koloru „Tło tooltipów” (#303036)");
+    // Personalisation: change, save, applied to the tooltip.
+    await app.exec(`const i=document.querySelector('input[aria-label="Tło tooltipów – HEX"]'); i.focus(); i.select();`);
+    await app.sendKeys(await app.find('input[aria-label="Tło tooltipów – HEX"]'), "#445566");
+    await sleep(150);
+    await app.exec("document.querySelector('[data-action=save-theme]').click()");
+    await sleep(200);
+    eq((await app.state()).settings.themeOverrides.deepDark.tooltipBg, "#445566", "zapisany kolor tooltipów");
+    await app.pointer([{ type: "pointerMove", x: 5, y: 5, origin: "viewport" }]);
+    await sleep(200);
+    await app.pointer([{ type: "pointerMove", x: p.x, y: p.y, origin: "viewport" }]);
+    await sleep(800);
+    eq(await app.exec("const t=document.querySelector('.tooltip'); return t ? getComputedStyle(t).backgroundColor : null"), "rgb(68, 85, 102)", "nowy kolor tooltipa");
+  } finally {
+    await app.stop(true);
+  }
+});
+
 test("E2", "Sesja", "Przywracanie sesji: folder, zakładki, kolejność, aktywna zakładka, kursor", async () => {
   const dir = fixtureDir("E2");
   const dataDir = join(dir, ".appdata");

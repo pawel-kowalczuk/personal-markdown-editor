@@ -1,6 +1,6 @@
 [package]
 name = "markdown-editor"
-version = "1.0.5"
+version = "1.0.6"
 description = "Markdown editor by Paweł Kowalczuk"
 authors = ["Paweł Kowalczuk"]
 edition = "2021"

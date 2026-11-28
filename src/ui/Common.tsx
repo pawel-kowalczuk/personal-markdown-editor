@@ -90,7 +90,7 @@ export function Toasts() {
   );
 }
 
-export function Modal({ children, onCancel, wide, label }: { children: React.ReactNode; onCancel: () => void; wide?: boolean; label: string }) {
+export function Modal({ children, onCancel, wide, xwide, label }: { children: React.ReactNode; onCancel: () => void; wide?: boolean; xwide?: boolean; label: string }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
@@ -121,7 +121,7 @@ export function Modal({ children, onCancel, wide, label }: { children: React.Rea
   };
   return (
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && e.preventDefault()}>
-      <div className={`dialog${wide ? " wide" : ""}`} ref={ref} role="dialog" aria-modal="true" aria-label={label} onKeyDown={onKey}>
+      <div className={`dialog${wide ? " wide" : ""}${xwide ? " xwide" : ""}`} ref={ref} role="dialog" aria-modal="true" aria-label={label} onKeyDown={onKey}>
         {children}
       </div>
     </div>

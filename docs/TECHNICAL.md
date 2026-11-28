@@ -1,6 +1,6 @@
 # Dokumentacja techniczna
 
-Markdown editor by Paweł Kowalczuk 1.0.5 — Tauri 2 + React 19 + TypeScript + CodeMirror 6 + remark.
+Markdown editor by Paweł Kowalczuk 1.0.6 — Tauri 2 + React 19 + TypeScript + CodeMirror 6 + remark.
 Dokument opisuje architekturę na tyle, by kolejny programista lub agent mógł rozwijać projekt bez ponownej analizy całości.
 
 ## 1. Architektura

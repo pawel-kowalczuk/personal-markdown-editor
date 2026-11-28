@@ -2,7 +2,7 @@
 
 Lokalny, szybki edytor plików Markdown dla Windows 10/11 (x64) z podglądem na żywo i dwukierunkową synchronizacją zaznaczenia oraz przewijania. Działa bez internetu, kont i subskrypcji. Pracuje bezpośrednio na plikach `.md` na dysku — nie ma własnego formatu ani bazy danych.
 
-Wersja: **1.0.5** · Instalator: [`release/`](release/) · Dokumentacja techniczna: [`docs/TECHNICAL.md`](docs/TECHNICAL.md) · Testy: [`docs/TESTING.md`](docs/TESTING.md)
+Wersja: **1.0.6** · Instalator: [`release/`](release/) · Dokumentacja techniczna: [`docs/TECHNICAL.md`](docs/TECHNICAL.md) · Testy: [`docs/TESTING.md`](docs/TESTING.md)
 
 ## Funkcje
 
@@ -22,7 +22,7 @@ Wersja: **1.0.5** · Instalator: [`release/`](release/) · Dokumentacja technicz
 
 ## Instalacja
 
-1. Uruchom najnowszy instalator z `release/` (obecnie `Markdown editor by Paweł Kowalczuk_1.0.5_x64-setup.exe`; wszystkie wydania i ich sumy kontrolne: [`release/RELEASES.md`](release/RELEASES.md)). Aktualizacja wcześniejszej wersji: zamknij aplikację i uruchom nowy instalator – wyświetli ekran „Aktualizacja” z przyciskiem „Aktualizuj”; program zostanie zaktualizowany w dotychczasowym folderze, a ustawienia, motywy, sesja, kopie robocze i skojarzenia plików zostaną zachowane (od wersji 1.0.5; starsze instalatory pytały o odinstalowanie i folder – należało wybrać opcje domyślne).
+1. Uruchom najnowszy instalator z `release/` (obecnie `Markdown editor by Paweł Kowalczuk_1.0.6_x64-setup.exe`; wszystkie wydania i ich sumy kontrolne: [`release/RELEASES.md`](release/RELEASES.md)). Aktualizacja wcześniejszej wersji: zamknij aplikację i uruchom nowy instalator – wyświetli ekran „Aktualizacja” z przyciskiem „Aktualizuj”; program zostanie zaktualizowany w dotychczasowym folderze, a ustawienia, motywy, sesja, kopie robocze i skojarzenia plików zostaną zachowane (od wersji 1.0.5; starsze instalatory pytały o odinstalowanie i folder – należało wybrać opcje domyślne).
 2. Instalator nie wymaga uprawnień administratora (instalacja dla bieżącego użytkownika w `%LOCALAPPDATA%\Programs`).
 3. Jeśli w systemie brakuje Microsoft Edge WebView2 (Windows 11 i aktualny Windows 10 mają go wbudowanego), instalator pobierze go z serwerów Microsoft — tylko w tym przypadku potrzebny jest internet.
 4. Na ostatniej stronie instalatora można zaznaczyć utworzenie skrótu na pulpicie.

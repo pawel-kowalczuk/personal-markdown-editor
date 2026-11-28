@@ -321,7 +321,7 @@ function ColorsPage({ colorTheme, setColorTheme }: { colorTheme: string; setColo
         )}
       </div>
       {COLOR_GROUPS.map((g) => (
-        <div key={g.title}>
+        <div key={g.title} className="color-group">
           <h3>
             <span className="color-label" data-tip={g.hint} data-tip-wrap="">
               {g.title}
@@ -357,7 +357,7 @@ export function SettingsDialog() {
   const setFont = (patch: Partial<Fonts>) => updateSettings((s) => ({ fonts: { ...s.fonts, ...patch } }));
   const l = settings.layout;
   return (
-    <Modal onCancel={() => void close()} wide label="Ustawienia">
+    <Modal onCancel={() => void close()} xwide label="Ustawienia">
       <div className="dialog-title">
         Ustawienia
         <button className="tool" onClick={() => void close()} aria-label="Zamknij">

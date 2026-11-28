@@ -42,6 +42,9 @@ Specyfikacja: `docs/SPEC.md`. Aktualizowany po każdym istotnym etapie.
 ## Wersja 1.0.5
 - [x] Uproszczona aktualizacja w instalatorze (`scripts/build-installer.mjs`, `npm run bundle`), hooki skojarzeń oparte na `${BUNDLEID}`. Scenariusze instalatora sprawdzone na izolowanym produkcie testowym; 89 Vitest, 16 Rust, 30/30 E2E (release).
 
+## Wersja 1.0.6
+- [x] Kolory w trzech kolumnach (bez przewijania), token `tooltipBg` i opcja „Tło tooltipów”. 89 Vitest, 16 Rust, 31/31 E2E (release).
+
 ## Pozostałe (wymagają ingerencji w system lub ręcznej akcji)
 - Test przy fizycznie odłączonej sieci, systemowe skalowanie Windows, instalacja na systemie bez WebView2.
 

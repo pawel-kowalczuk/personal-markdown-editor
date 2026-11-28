@@ -32,6 +32,7 @@ export interface Palette {
   toolActive: string;
   inputBg: string;
   menuBg: string;
+  tooltipBg: string;
   scrollbar: string;
   danger: string;
   warning: string;
@@ -81,6 +82,7 @@ export const DEFAULT_PALETTES: Record<ThemeId, Palette> = {
     toolActive: "#302A43",
     inputBg: "#1F1F22",
     menuBg: "#1D1D20",
+    tooltipBg: "#303036",
     scrollbar: "#3A3A40",
     danger: "#E06C75",
     warning: "#D9A95B",
@@ -128,6 +130,7 @@ export const DEFAULT_PALETTES: Record<ThemeId, Palette> = {
     toolActive: "#1E3A55",
     inputBg: "#252525",
     menuBg: "#232323",
+    tooltipBg: "#383838",
     scrollbar: "#424242",
     danger: "#F07178",
     warning: "#DDB062",
@@ -189,7 +192,8 @@ export const COLOR_GROUPS: ColorGroup[] = [
       { key: "hover", label: "Element pod kursorem", hint: "Tło przycisku, pozycji menu, pliku w drzewie lub zakładki po najechaniu myszą." },
       { key: "toolActive", label: "Element aktywny / zaznaczony", hint: "Tło włączonego narzędzia (np. synchronizacji), zaznaczonego pliku w drzewie, bieżącej sekcji w strukturze dokumentu i wybranej strony ustawień." },
       { key: "inputBg", label: "Pola i przyciski", hint: "Tło pól tekstowych, list rozwijanych i zwykłych przycisków, także w panelu wyszukiwania edytora." },
-      { key: "menuBg", label: "Menu i okna", hint: "Tło rozwijanych menu, menu kontekstowych, okien dialogowych (np. Ustawienia), podpowiedzi i powiadomień." },
+      { key: "menuBg", label: "Menu i okna", hint: "Tło rozwijanych menu, menu kontekstowych, okien dialogowych (np. Ustawienia) i powiadomień." },
+      { key: "tooltipBg", label: "Tło tooltipów", hint: "Tło podpowiedzi (tooltipów) wyświetlanych po najechaniu kursorem na przyciski, nazwy kolorów i inne elementy. Domyślnie nieco jaśniejsze niż menu i okna, aby podpowiedź odróżniała się od tła." },
       { key: "scrollbar", label: "Paski przewijania", hint: "Uchwyt pasków przewijania we wszystkich panelach." },
     ],
   },

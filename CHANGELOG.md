@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.6 — 2026-11-28
+
+### Zmieniono
+- Ustawienia → Kolory: kolory w trzech kolumnach (szersze okno ustawień, ciaśniejsze odstępy), dzięki czemu przy standardowym rozmiarze okna aplikacji cała strona mieści się bez przewijania; w wąskich oknach układ automatycznie przechodzi na dwie kolumny.
+- Tooltipy mają domyślnie nieco jaśniejsze tło (Deep Dark #303036, Dark #383838) i jaśniejszy tekst, przez co odróżniają się od menu i okien.
+
+### Dodano
+- Opcja „Tło tooltipów” w grupie „Interfejs aplikacji” (z podpowiedzią). Istniejące motywy własne otrzymują wartość domyślną swojego motywu bazowego.
+
 ## 1.0.5 — 2026-11-28
 
 ### Zmieniono

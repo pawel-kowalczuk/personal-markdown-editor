@@ -1,10 +1,10 @@
 ﻿Markdown editor by Paweł Kowalczuk
-Wersja: 1.0.5 (najnowsza; wszystkie wydania: RELEASES.md)
-Data kompilacji: 2026-11-28 16:44
+Wersja: 1.0.6 (najnowsza; wszystkie wydania: RELEASES.md)
+Data kompilacji: 2026-11-28 17:01
 Platforma: Windows 10/11 x64
-Instalator: Markdown editor by Paweł Kowalczuk_1.0.5_x64-setup.exe
+Instalator: Markdown editor by Paweł Kowalczuk_1.0.6_x64-setup.exe
 Rozmiar: 4.16 MB
-SHA-256: 8C56D970A1BDBCF40A934DF7452118AF7AA3C1A9FA96F6753972DF2AA5645417
+SHA-256: 1CFC288BF1760620960DCF23AACBAA86C01CCE61CAE84AAC51A3F49875681E4F
 Typ: NSIS, instalacja dla bieżącego użytkownika (bez uprawnień administratora)
 Aktualizacja: po wykryciu wcześniejszej wersji instalator pokazuje ekran „Aktualizacja” z przyciskiem „Aktualizuj” – folder instalacji, ustawienia, motywy, sesja, kopie robocze i skojarzenia plików są zachowywane
 Skojarzenie .md/.markdown: tylko „Otwórz za pomocą” (program domyślny nie jest zmieniany)
@@ -12,4 +12,4 @@ WebView2: wykrywany; jeśli brak – pobierany bootstrapper Microsoft (wymaga in
 Podpis cyfrowy: brak (status Authenticode: NotSigned) – Windows SmartScreen może wyświetlić ostrzeżenie
 Identyfikator aplikacji: pl.pawelkowalczuk.markdowneditor
 Dane użytkownika: %LOCALAPPDATA%\pl.pawelkowalczuk.markdowneditor
-Weryfikacja: 89 testów Vitest, 16 testów Rust, 30/30 E2E na buildzie release 1.0.5; scenariusze instalatora (pierwsza instalacja, aktualizacja, ponowna instalacja, starsza wersja) sprawdzone na izolowanym produkcie testowym
+Weryfikacja: 89 testów Vitest, 16 testów Rust, 31/31 E2E na buildzie release 1.0.6; instalator z uproszczoną aktualizacją (jak w 1.0.5)
