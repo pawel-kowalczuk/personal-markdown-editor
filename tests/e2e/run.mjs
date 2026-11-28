@@ -1423,7 +1423,7 @@ for (const t of selected) {
     killAll();
   }
 }
-const outFile = join(WORK, `results${filter ? "-" + filter.replace(/[^w-]/g, "_") : ""}.json`);
+const outFile = join(WORK, `results${filter ? "-" + filter.replace(/[^\w-]/g, "_") : ""}.json`);
 mkdirSync(WORK, { recursive: true });
 writeFileSync(outFile, JSON.stringify({ exe: EXE, date: new Date().toISOString(), results }, null, 2));
 const pass = results.filter((r) => r.status === "PASS").length;
