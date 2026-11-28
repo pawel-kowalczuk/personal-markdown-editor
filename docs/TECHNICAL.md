@@ -118,7 +118,11 @@ npm run bundle           # = node scripts/build-installer.mjs
 Jeżeli po aktualizacji Tauri któryś punkt zaczepienia nie zostanie znaleziony, budowanie kończy się błędem z nazwą zmiany – wtedy należy przejrzeć `scripts/build-installer.mjs`. Teksty nowych stron są w tym samym skrypcie (polski i angielski).
 
 Test scenariuszy instalatora bez wpływu na instalację użytkownika: zbuduj wariant testowy z innym identyfikatorem (`node scripts/build-installer.mjs --debug --config <plik.json>` z polami `productName`, `identifier`, `mainBinaryName`, `version`), a strony instalatora obsługuj skryptami `scripts/click-button.ps1`, `scripts/set-edit-text.ps1` i `scripts/capture-window.ps1`. Skojarzenia w `nsis/hooks.nsh` używają `${BUNDLEID}`, więc wariant testowy ma własne klucze rejestru.
-Wynik: `src-tauri/target/release/markdown-editor.exe` oraz `src-tauri/target/release/bundle/nsis/*-setup.exe`. Gotowy instalator kopiowany jest do `release/`.
+Wynik: `src-tauri/target/release/markdown-editor.exe` oraz `src-tauri/target/release/bundle/nsis/*-setup.exe`. Gotowy instalator kopiowany jest do `release/windows/`.
+
+macOS (DMG, Apple Silicon): wyłącznie w GitHub Actions, workflow `.github/workflows/macos.yml` uruchamiany ręcznie – szczegóły w [`docs/MACOS.md`](MACOS.md).
+
+Build testowy (oba systemy): `npm run build:e2e` – frontend z hookami testowymi (`MDE_E2E=1`, stała `__MDE_E2E__`), backend z cargo feature `e2e` (wbudowany serwer W3C WebDriver `tauri-plugin-wdio-webdriver`, zmienne `MDE_TEST`/`MDE_DATA_DIR`), osobny katalog `src-tauri/target-e2e` (lokalnie można wskazać inny przez `MDE_E2E_TARGET_DIR`). Instalatory są budowane bez tych mechanizmów.
 
 Konfiguracja instalatora (`src-tauri/tauri.conf.json`):
 - NSIS, `installMode: currentUser` (bez uprawnień administratora), języki polski/angielski,
@@ -128,6 +132,13 @@ Konfiguracja instalatora (`src-tauri/tauri.conf.json`):
 - stały identyfikator `pl.pawelkowalczuk.markdowneditor` (lokalizacja danych i aktualizacje).
 
 Instalator nie jest podpisany cyfrowo (brak płatnego certyfikatu) — Windows SmartScreen może pokazać ostrzeżenie.
+
+## 5a. Kod zależny od systemu
+
+Jeden kod źródłowy dla Windows i macOS. Różnice:
+- Rust: `#[cfg(windows)]` – `ReplaceFileW`/`MoveFileExW`, fonty z rejestru; `#[cfg(target_os = "macos")]` – `copyfile`+`rename(2)`/`link(2)`, flagi blokady Findera, Kosz przez `NSFileManager`, fonty z CoreText, menu systemowe, `RunEvent::Opened` (Finder), mapowanie zmian nazw z FSEvents,
+- frontend: `src/app/platform.ts` (`IS_MAC`, skróty ⌘ i ich etykiety, domyślne LF w macOS, „Pokaż w Finderze”), `src/markdown/urls.ts` (`pathSep`, `pathKey`, ścieżki POSIX, adres `mdasset://localhost` w WKWebView),
+- konfiguracja: `src-tauri/tauri.macos.conf.json` (łączona z `tauri.conf.json` tylko na macOS).
 
 ## 6. Lokalizacja danych
 
