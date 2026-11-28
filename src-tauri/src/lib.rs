@@ -35,6 +35,8 @@ struct AssetRoots(Mutex<Vec<PathBuf>>);
 struct DataDir(PathBuf);
 
 fn data_dir(app: &AppHandle) -> PathBuf {
+    // Data folder override exists only in the E2E test build.
+    #[cfg(feature = "e2e")]
     if let Ok(d) = std::env::var("MDE_DATA_DIR") {
         if !d.trim().is_empty() {
             return PathBuf::from(d);
@@ -43,8 +45,10 @@ fn data_dir(app: &AppHandle) -> PathBuf {
     app.path().app_local_data_dir().unwrap_or_else(|_| std::env::temp_dir().join("markdown-editor-data"))
 }
 
+/// Test hooks are compiled only into the E2E test build (cargo feature `e2e`);
+/// installers and the DMG are built without it.
 fn test_mode() -> bool {
-    std::env::var("MDE_TEST").map(|v| v == "1").unwrap_or(false)
+    cfg!(feature = "e2e") && std::env::var("MDE_TEST").map(|v| v == "1").unwrap_or(false)
 }
 
 // ---------------------------------------------------------------------------------------
@@ -283,7 +287,17 @@ fn list_system_fonts() -> Vec<String> {
         }
         set.into_iter().collect()
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        use objc2_core_foundation::{CFArray, CFRetained, CFString};
+        use std::collections::BTreeSet;
+        // SAFETY: documented to return an array of CFStrings.
+        let names = unsafe { CFRetained::cast_unchecked::<CFArray<CFString>>(objc2_core_text::CTFontManagerCopyAvailableFontFamilyNames()) };
+        // Families starting with "." are private system fonts.
+        let set: BTreeSet<String> = names.iter().map(|n| n.to_string()).filter(|n| !n.is_empty() && !n.starts_with('.') && n.len() < 64).collect();
+        set.into_iter().collect()
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         vec![]
     }
@@ -400,6 +414,61 @@ fn ensure_on_screen(w: &tauri::WebviewWindow) {
     }
 }
 
+/// macOS: files opened from Finder ("Open", "Open With", drag onto the Dock icon)
+/// arrive as Apple Events, not as command-line arguments.
+#[cfg(target_os = "macos")]
+fn deliver_opened_urls(app: &AppHandle, urls: &[tauri::Url]) {
+    let paths: Vec<String> = urls.iter().filter_map(|u| u.to_file_path().ok()).map(|p| fsops::path_string(&fsops::canonical(&p))).collect();
+    let ready = app.state::<Mutex<OpenQueue>>().lock().unwrap().ready;
+    if ready {
+        if let Some(w) = app.get_webview_window(MAIN) {
+            let _ = w.unminimize();
+            let _ = w.show();
+            let _ = w.set_focus();
+        }
+    }
+    deliver_paths(app, paths);
+}
+
+/// macOS application menu. The app keeps its own in-window menu bar; the system menu
+/// provides the standard items (Hide, Quit, Edit for text fields, Window).
+/// "Quit" goes through the window close request, so unsaved changes are confirmed.
+#[cfg(target_os = "macos")]
+fn mac_menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
+    use tauri::menu::{Menu, MenuItem, PredefinedMenuItem as P, Submenu};
+    let quit = MenuItem::with_id(app, "mde-quit", "Zakończ Markdown editor", true, Some("CmdOrCtrl+Q"))?;
+    let app_menu = Submenu::with_items(
+        app,
+        "Markdown editor",
+        true,
+        &[
+            &P::services(app, Some("Usługi"))?,
+            &P::separator(app)?,
+            &P::hide(app, Some("Ukryj Markdown editor"))?,
+            &P::hide_others(app, Some("Ukryj pozostałe"))?,
+            &P::show_all(app, Some("Pokaż wszystkie"))?,
+            &P::separator(app)?,
+            &quit,
+        ],
+    )?;
+    let edit = Submenu::with_items(
+        app,
+        "Edycja",
+        true,
+        &[
+            &P::undo(app, Some("Cofnij"))?,
+            &P::redo(app, Some("Ponów"))?,
+            &P::separator(app)?,
+            &P::cut(app, Some("Wytnij"))?,
+            &P::copy(app, Some("Kopiuj"))?,
+            &P::paste(app, Some("Wklej"))?,
+            &P::select_all(app, Some("Zaznacz wszystko"))?,
+        ],
+    )?;
+    let window = Submenu::with_items(app, "Okno", true, &[&P::minimize(app, Some("Minimalizuj"))?, &P::maximize(app, Some("Powiększ"))?, &P::fullscreen(app, Some("Pełny ekran"))?])?;
+    Menu::with_items(app, &[&app_menu, &edit, &window])
+}
+
 fn is_allowed_navigation(url: &tauri::Url) -> bool {
     match url.scheme() {
         "tauri" => true,
@@ -413,16 +482,28 @@ fn is_allowed_navigation(url: &tauri::Url) -> bool {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
-            let paths = collect_paths(&argv.iter().skip(1).cloned().collect::<Vec<_>>(), Path::new(&cwd));
+    // Single instance must be the first plugin (a second process exits before anything else starts).
+    let builder = tauri::Builder::default().plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
+        let paths = collect_paths(&argv.iter().skip(1).cloned().collect::<Vec<_>>(), Path::new(&cwd));
+        if let Some(w) = app.get_webview_window(MAIN) {
+            let _ = w.unminimize();
+            let _ = w.show();
+            let _ = w.set_focus();
+        }
+        deliver_paths(app, paths);
+    }));
+    // Embedded W3C WebDriver server (E2E test build only; port from TAURI_WEBDRIVER_PORT).
+    #[cfg(feature = "e2e")]
+    let builder = builder.plugin(tauri_plugin_wdio_webdriver::init());
+    #[cfg(target_os = "macos")]
+    let builder = builder.menu(mac_menu).on_menu_event(|app, ev| {
+        if ev.id() == "mde-quit" {
             if let Some(w) = app.get_webview_window(MAIN) {
-                let _ = w.unminimize();
-                let _ = w.show();
-                let _ = w.set_focus();
+                let _ = w.close();
             }
-            deliver_paths(app, paths);
-        }))
+        }
+    });
+    builder
         .plugin(
             tauri_plugin_window_state::Builder::default()
                 .with_state_flags(tauri_plugin_window_state::StateFlags::all() & !tauri_plugin_window_state::StateFlags::VISIBLE)
@@ -495,8 +576,14 @@ pub fn run() {
             show_main_window,
             list_system_fonts
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running application");
+        .build(tauri::generate_context!())
+        .expect("error while building application")
+        .run(|_app, _event| {
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Opened { urls } = &_event {
+                deliver_opened_urls(_app, urls);
+            }
+        });
 }
 
 #[cfg(test)]

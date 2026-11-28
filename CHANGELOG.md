@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.0.7 — 2026-11-28
+
+Pierwsza wersja dla macOS (Apple Silicon, ARM64) – ten sam kod źródłowy i ten sam numer wersji co instalator Windows.
+
+### Dodano (macOS)
+- Pakiet DMG z aplikacją podpisaną ad hoc (bez notaryzacji), skojarzenie `.md`/`.markdown` na liście „Otwórz za pomocą” bez przejmowania programu domyślnego (`LSHandlerRank = Alternate`).
+- Otwieranie dokumentów z Findera (Apple Event): kolejne pliki otwierają się jako zakładki w istniejącym oknie.
+- Menu systemowe macOS (Ukryj, Zakończ ⌘Q z pytaniem o niezapisane zmiany, Edycja dla pól tekstowych, Okno); skróty z ⌘ (⌃Tab – zakładki, ⇧⌘Z – ponów, ⌥⌘F – znajdź i zamień) i etykiety ⌘⇧⌥ w menu, podpowiedziach i liście skrótów.
+- Bezpieczny zapis na macOS: atomowe `rename(2)` z zachowaniem uprawnień, ACL i atrybutów rozszerzonych (np. tagów Findera); nowy plik nigdy nie nadpisuje pliku, który pojawił się w międzyczasie; Kosz przez `NSFileManager` (bez prośby o uprawnienia Findera); lista fontów systemowych z CoreText.
+- Workflow GitHub Actions `macOS (ręcznie)` – kompilacja, testy jednostkowe, testy E2E działającej aplikacji w WKWebView, budowa i weryfikacja DMG; uruchamiany wyłącznie ręcznie.
+
+### Zmieniono
+- Mechanizmy testowe (hooki `window.__MDE__`, zmiana folderu danych, serwer WebDriver) są kompilowane tylko do buildu testowego (`npm run build:e2e`); instalator Windows i DMG ich nie zawierają (dotąd w wersji Windows były obecne, ale nieaktywne bez zmiennej `MDE_TEST`).
+- Kod zależny od systemu wydzielony (`src/app/platform.ts`, ścieżki POSIX w `src/markdown/urls.ts`, `#[cfg]` w Rust). Działanie wersji Windows bez zmian.
+- Testy E2E mogą korzystać z wbudowanego serwera WebDriver (`MDE_DRIVER=embedded`) także w Windows.
+
 ## 1.0.6 — 2026-11-28
 
 ### Zmieniono

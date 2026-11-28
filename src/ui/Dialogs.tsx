@@ -9,6 +9,7 @@ import { getView } from "../docs/runtime";
 import { insertLink, linkContext } from "../editor/commands";
 import { BUILTIN_THEMES, COLOR_GROUPS, DEFAULT_PALETTES, HEX_RE, isBuiltinTheme, samePalette, type Palette, type ThemeId } from "../settings/themes";
 import { BUNDLED_FONTS, DEFAULT_SETTINGS, EDITOR_BUNDLED_FONTS, LIMITS, sanitizeFontName, themeList, themeName, themePalette, type Fonts } from "../settings/settings";
+import { displayKeys } from "../app/platform";
 import {
   deleteTheme,
   discardDraft,
@@ -473,7 +474,7 @@ export function ShortcutsDialog() {
             {rows.map((c) => (
               <tr key={c.label}>
                 <td>{c.label}</td>
-                <td>{c.shortcut}</td>
+                <td>{displayKeys(c.shortcut!)}</td>
               </tr>
             ))}
             <tr>

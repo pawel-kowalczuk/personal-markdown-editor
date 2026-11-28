@@ -6,11 +6,15 @@ import { readFileSync, writeFileSync, mkdirSync, rmSync, existsSync, renameSync,
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawn, execSync } from "node:child_process";
-import { App, KEY, WORK, sleep } from "./driver.mjs";
+import { App, KEY, WORK, IS_MAC, killAll, countProcesses, sleep } from "./driver.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..", "..");
 const EXE = process.env.MDE_EXE ?? join(root, "src-tauri", "target", "release", "markdown-editor.exe");
+/** Line ending of new documents on this platform. */
+const NL = IS_MAC ? "\n" : "\r\n";
+/** Shortcut chords that differ on macOS (⌃Tab for tabs, ⌥⌘F for replace). */
+const TAB_MOD = IS_MAC ? KEY.CONTROL : KEY.CTRL;
 const filter = process.argv[2] ?? "";
 const results = [];
 
@@ -141,7 +145,7 @@ test("A2", "Dokumenty", "Wiele zakładek, gwiazdka, historia cofania po przełą
     await app.hook("run", "edit.redo");
     eq(await tabText(), ["a.md*", "B Plik.md"], "ponów");
     // Ctrl+Tab via real keyboard
-    await app.keys([{ down: KEY.CTRL }, KEY.TAB, { up: KEY.CTRL }]);
+    await app.keys([{ down: TAB_MOD }, KEY.TAB, { up: TAB_MOD }]);
     st = await app.state();
     eq(st.docs.find((d) => d.id === st.activeId).name, "B Plik.md", "Ctrl+Tab");
   } finally {
@@ -195,7 +199,11 @@ test("A4", "Dokumenty", "Błąd zapisu: plik tylko do odczytu i plik zablokowany
   writeFileSync(locked, "locked\n");
   chmodSync(ro, 0o444);
   const { app } = await launch("A4", { dir, args: [ro, locked] });
-  const holder = spawn("powershell", ["-NoProfile", "-Command", `$f=[System.IO.File]::Open('${locked}','Open','Read','Read'); Start-Sleep 25; $f.Close()`], { stdio: "ignore" });
+  // Windows: another program holds the file open without sharing. macOS has no mandatory
+  // locks; the equivalent is Finder's "Locked" flag (uchg), which blocks replacing the file.
+  const holder = IS_MAC
+    ? (execSync(`chflags uchg "${locked}"`), { kill: () => execSync(`chflags nouchg "${locked}"`) })
+    : spawn("powershell", ["-NoProfile", "-Command", `$f=[System.IO.File]::Open('${locked}','Open','Read','Read'); Start-Sleep 25; $f.Close()`], { stdio: "ignore" });
   try {
     await sleep(1500);
     // locked.md is active
@@ -251,15 +259,15 @@ test("A5", "Dokumenty", "Nowy dokument: anulowanie wyboru lokalizacji pozostawia
     eq(await app.hook("save"), true, "zapis nowego dokumentu");
     st = await app.state();
     eq([st.docs[0].name, st.docs[0].dirty], ["nowy dokument ąę.md", false], "po zapisie");
-    eq(readFileSync(target, "utf8"), "Treść nowego dokumentu\r\n", "plik (CRLF – domyślne dla nowych dokumentów w Windows)");
+    eq(readFileSync(target, "utf8"), `Treść nowego dokumentu${NL}`, "plik (domyślne zakończenia wierszy: CRLF w Windows, LF w macOS)");
     // Save As onto an existing file (the native dialog confirms overwriting).
     await app.hook("typeText", "dopisek");
     await app.hook("queueSaveDialog", other);
     eq(await app.hook("saveAs"), true, "zapisz jako");
     st = await app.state();
     eq(st.docs[0].name, "istniejący.md", "zakładka wskazuje nową lokalizację");
-    eq(readFileSync(other, "utf8"), "Treść nowego dokumentu\r\ndopisek", "nadpisany plik docelowy");
-    eq(readFileSync(target, "utf8"), "Treść nowego dokumentu\r\n", "poprzedni plik bez zmian");
+    eq(readFileSync(other, "utf8"), `Treść nowego dokumentu${NL}dopisek`, "nadpisany plik docelowy");
+    eq(readFileSync(target, "utf8"), `Treść nowego dokumentu${NL}`, "poprzedni plik bez zmian");
     // Cancelled Save As on a saved document: nothing changes.
     await app.hook("typeText", "!");
     await app.hook("queueSaveDialog", null);
@@ -1274,7 +1282,7 @@ test("F3", "Bezpieczeństwo", "Praca lokalna: wszystkie zasoby z aplikacji (bez 
         const fonts = [...document.fonts].filter(f => f.status === 'loaded').map(f => f.family.replace(/"/g, ''));
         cb({ hosts: [...new Set(hosts)], fonts: [...new Set(fonts)], inter: document.fonts.check('13px Inter'), mono: document.fonts.check('14px "JetBrains Mono"') });
       });`);
-    const foreign = r.hosts.filter((h) => !["tauri.localhost", "ipc.localhost", "mdasset.localhost", "data:", "blob:"].includes(h));
+    const foreign = r.hosts.filter((h) => !["tauri.localhost", "ipc.localhost", "mdasset.localhost", "data:", "blob:", ...(IS_MAC ? ["localhost", "tauri:", "ipc:", "mdasset:"] : [])].includes(h));
     eq(foreign, [], "zasoby spoza aplikacji");
     assert(r.fonts.includes("Inter") && r.fonts.includes("JetBrains Mono"), `fonty: ${JSON.stringify(r.fonts)}`);
     assert(r.inter && r.mono, "fonty dostępne lokalnie");
@@ -1285,7 +1293,7 @@ test("F3", "Bezpieczeństwo", "Praca lokalna: wszystkie zasoby z aplikacji (bez 
 
 // ------------------------------------------------------------------------------- G
 
-test("G1", "Windows", "Pojedyncza instancja: kolejne pliki (spacje, polskie znaki) otwierają się w istniejącym oknie; ponowne otwarcie aktywuje zakładkę; zakończenie procesu", async () => {
+test("G1", IS_MAC ? "macOS" : "Windows", "Pojedyncza instancja: kolejne pliki (spacje, polskie znaki) otwierają się w istniejącym oknie; ponowne otwarcie aktywuje zakładkę; zakończenie procesu", async () => {
   const dir = fixtureDir("G1");
   const a = join(dir, "pierwszy plik.md");
   const b = join(dir, "Żółty dokument ąę.md");
@@ -1305,12 +1313,84 @@ test("G1", "Windows", "Pojedyncza instancja: kolejne pliki (spacje, polskie znak
     const s2 = await app.state();
     eq(s2.docs.length, 2, "brak duplikatu");
     eq(s2.docs.find((d) => d.id === s2.activeId).name, "pierwszy plik.md", "aktywacja istniejącej zakładki");
-    const count = execSync('tasklist /FI "IMAGENAME eq markdown-editor.exe" /NH').toString().split("\n").filter((l) => l.includes("markdown-editor")).length;
-    eq(count, 1, "jeden proces aplikacji");
+    eq(countProcesses(), 1, "jeden proces aplikacji");
     // Close via the window close request (no dirty docs) → process must exit.
     await app.exec("window.__MDE__.run('app.quit')");
-    const gone = await app.waitFor(async () => !execSync('tasklist /FI "IMAGENAME eq markdown-editor.exe" /NH').toString().includes("markdown-editor"), 8000).catch(() => false);
+    const gone = await app.waitFor(async () => countProcesses() === 0, 8000).catch(() => false);
     assert(gone, "proces nie zakończył się po zamknięciu okna");
+  } finally {
+    await app.stop(true);
+  }
+});
+
+// ------------------------------------------------------------------------------- macOS
+
+// Finder "Open" / "Open With" / dropping on the Dock icon send an Apple Event (odoc) to the
+// app bundle – the same path as `open -a <app> <file>`. Requires the E2E .app bundle
+// (MDE_APP_BUNDLE); the app is started from the bundle so LaunchServices knows it.
+test("G2", "macOS", "Otwieranie z Findera (Apple Event): pierwszy plik uruchamia aplikację, kolejne pliki trafiają do istniejącego okna", async () => {
+  if (!IS_MAC || !process.env.MDE_APP_BUNDLE) throw new Error("NIE DOTYCZY: tylko macOS z pakietem .app (MDE_APP_BUNDLE)");
+  const bundle = process.env.MDE_APP_BUNDLE;
+  const dir = fixtureDir("G2");
+  const a = join(dir, "Notatka z Findera ł.md");
+  const b = join(dir, "druga notatka.markdown");
+  writeFileSync(a, "# A\n");
+  writeFileSync(b, "# B\n");
+  const exe = join(bundle, "Contents", "MacOS", "markdown-editor");
+  const app = new App(exe, { dataDir: join(dir, ".appdata"), args: [] });
+  await app.start();
+  try {
+    execSync(`open -a "${bundle}" "${a}"`, { timeout: 15000 });
+    let st = await app.waitFor(async () => {
+      const s = await app.state();
+      return s.docs.length === 1 ? s : false;
+    }, 8000);
+    assert(st, "plik z Findera nie otworzył się");
+    eq(st.docs[0].name, "Notatka z Findera ł.md", "nazwa dokumentu");
+    execSync(`open -a "${bundle}" "${b}"`, { timeout: 15000 });
+    st = await app.waitFor(async () => {
+      const s = await app.state();
+      return s.docs.length === 2 ? s : false;
+    }, 8000);
+    assert(st, "drugi plik nie otworzył się w istniejącym oknie");
+    eq(st.docs.find((d) => d.id === st.activeId).name, "druga notatka.markdown", "aktywny drugi dokument");
+    eq(countProcesses(), 1, "jeden proces aplikacji");
+  } finally {
+    await app.stop(true);
+  }
+});
+
+// Screenshots of the running app (WKWebView snapshot through WebDriver) for the report.
+test("S1", "Zrzuty", "Zrzuty ekranu działającej aplikacji: Deep Dark, Dark, ustawienia kolorów, podgląd HTML", async () => {
+  const out = join(WORK, "screens", process.platform);
+  mkdirSync(out, { recursive: true });
+  const dir = fixtureDir("S1");
+  const p = join(dir, "Przykład.md");
+  writeFileSync(p, SAMPLE + '\n<div style="background:#26402c;color:#d9f2df;padding:8px;border-radius:6px"><b>Bezpieczny HTML</b> z <span style="color:#ffcc66">kolorem</span></div>\n');
+  const { app } = await launch("S1", { dir, args: [p] });
+  const shot = async (name) => writeFileSync(join(out, `${name}.png`), Buffer.from(await app.screenshot(), "base64"));
+  try {
+    await app.hook("openFolder", dir);
+    await waitRendered(app);
+    await app.hook("setSelection", 20, 38);
+    await sleep(600);
+    await shot("01-deep-dark");
+    await app.hook("run", "view.themeDark");
+    await sleep(500);
+    await shot("02-dark");
+    await app.hook("run", "view.themeDeepDark");
+    await app.hook("run", "app.settings");
+    await sleep(400);
+    await app.exec("[...document.querySelectorAll('.settings-nav button')].find(b=>b.textContent==='Kolory').click()");
+    await sleep(500);
+    await shot("03-ustawienia-kolory");
+    await app.keys([KEY.ESC]);
+    await app.hook("run", "help.shortcuts");
+    await sleep(400);
+    await shot("04-skroty");
+    const files = readdirSync(out).filter((f) => f.endsWith(".png"));
+    assert(files.length >= 4, "zrzuty");
+    for (const f of files) assert(statSync(join(out, f)).size > 10000, `pusty zrzut ${f}`);
   } finally {
     await app.stop(true);
   }
@@ -1329,9 +1409,7 @@ for (const t of selected) {
   } catch (e) {
     results.push({ id: t.id, area: t.area, name: t.name, status: "FAIL", ms: Date.now() - t0, error: String(e.message ?? e) });
     console.log(`FAIL\n    ${e.message ?? e}`);
-    try {
-      execSync("taskkill /F /IM markdown-editor.exe", { stdio: "ignore" });
-    } catch {}
+    killAll();
   }
 }
 const outFile = join(WORK, `results${filter ? "-" + filter : ""}.json`);

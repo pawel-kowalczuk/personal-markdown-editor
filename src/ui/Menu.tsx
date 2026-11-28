@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronRight } from "lucide-react";
 import { commands, runCommand } from "../app/commands";
+import { displayKeys } from "../app/platform";
 
 export type MenuEntry =
   | { type: "cmd"; id: string; label?: string }
@@ -171,7 +172,7 @@ function MenuRow({ r, active, onHover, onClick, danger, children }: { r: Resolve
       >
         <span className="check">{r.checked ? <Check size={14} /> : null}</span>
         <span className="label">{r.label}</span>
-        {r.shortcut && <span className="shortcut">{r.shortcut}</span>}
+        {r.shortcut && <span className="shortcut">{displayKeys(r.shortcut)}</span>}
         {r.sub && <ChevronRight size={14} style={{ marginLeft: 12, color: "var(--text-muted)" }} />}
       </button>
       {children}

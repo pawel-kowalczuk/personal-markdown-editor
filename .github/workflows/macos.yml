@@ -1,0 +1,128 @@
+# macOS (Apple Silicon, ARM64): build, tests and DMG package.
+#
+# MANUAL ONLY (workflow_dispatch). Commits, pushes, tags and releases never start it.
+# Windows is the project's default platform; run this workflow only on an explicit
+# request (see AGENTS.md). GitHub-hosted macOS minutes are billed against the account's
+# included Actions usage, so the job is a single, time-limited job with caches.
+name: macOS (ręcznie)
+
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: "Standardowy runner macOS ARM64"
+        type: choice
+        default: macos-26
+        options: [macos-26, xcode-27, macos-15]
+      e2e_filter:
+        description: "Filtr testów E2E (id lub obszar, np. G2; puste = wszystkie)"
+        type: string
+        default: ""
+      run_e2e:
+        description: "Testy E2E działającej aplikacji (WKWebView)"
+        type: boolean
+        default: true
+      package:
+        description: "Pakiet DMG (produkcyjny) i jego weryfikacja"
+        type: boolean
+        default: true
+
+# Least privilege: read the repository, nothing else (artifacts use the job token).
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos:
+    name: macOS ARM64 (${{ inputs.runner }})
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 45
+    env:
+      CARGO_TERM_COLOR: never
+      CARGO_INCREMENTAL: "0"
+      APP_NAME: "Markdown editor by Paweł Kowalczuk"
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Środowisko (wersja systemu, architektura)
+        run: |
+          sw_vers
+          echo "arch: $(uname -m)"
+          sysctl -n machdep.cpu.brand_string || true
+          sysctl -n hw.ncpu hw.memsize
+          xcodebuild -version || true
+          echo "ImageOS=$ImageOS ImageVersion=$ImageVersion"
+          rustc -V && cargo -V
+          node -v
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Rust (aarch64-apple-darwin)
+        run: rustup target add aarch64-apple-darwin
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            src-tauri -> target
+            src-tauri -> target-e2e
+          cache-on-failure: true
+
+      - run: npm ci
+
+      - name: Testy jednostkowe i frontendu (TypeScript + Vitest)
+        run: |
+          npx tsc --noEmit
+          npx vitest run
+
+      - name: Testy jednostkowe Rust (zapis, kodowania, ścieżki, xattr)
+        run: cargo test --manifest-path src-tauri/Cargo.toml
+
+      - name: Budowa aplikacji testowej E2E (.app z wbudowanym serwerem WebDriver)
+        if: inputs.run_e2e
+        run: node scripts/build-e2e.mjs
+
+      - name: Testy E2E działającej aplikacji (WKWebView)
+        id: e2e
+        if: inputs.run_e2e
+        run: |
+          BUNDLE="$GITHUB_WORKSPACE/src-tauri/target-e2e/release/bundle/macos/$APP_NAME.app"
+          export MDE_APP_BUNDLE="$BUNDLE" MDE_EXE="$BUNDLE/Contents/MacOS/markdown-editor"
+          node tests/e2e/run.mjs ${{ inputs.e2e_filter }}
+
+      - name: Budowa pakietu DMG (produkcyjny, bez mechanizmów testowych, podpis ad hoc)
+        id: dmg
+        if: inputs.package && (success() || failure())
+        run: npx tauri build --bundles app,dmg
+
+      - name: Weryfikacja DMG (architektura, podpis, integralność, instalacja w /Applications, uruchomienie)
+        if: inputs.package && steps.dmg.outcome == 'success'
+        run: bash scripts/macos-verify-dmg.sh
+
+      - name: Artefakt – DMG i SHA-256 (prywatny)
+        if: inputs.package && steps.dmg.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-dmg
+          path: |
+            src-tauri/target/release/bundle/dmg/*.dmg
+            src-tauri/target/release/bundle/dmg/*.sha256
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Artefakt – wyniki testów i zrzuty ekranu
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-test-results
+          path: |
+            tests/e2e/.work/results*.json
+            tests/e2e/.work/screens/**
+            tests/e2e/.work/macos-package/**
+          retention-days: 7
+          if-no-files-found: ignore

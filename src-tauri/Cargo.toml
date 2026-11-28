@@ -1,6 +1,6 @@
 [package]
 name = "markdown-editor"
-version = "1.0.6"
+version = "1.0.7"
 description = "Markdown editor by Paweł Kowalczuk"
 authors = ["Paweł Kowalczuk"]
 edition = "2021"
@@ -9,6 +9,11 @@ publish = false
 [lib]
 name = "markdown_editor_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
+
+[features]
+# Test build only (E2E): embedded W3C WebDriver server and test hooks. Never enabled
+# in installers (npm run bundle / the macOS DMG build do not pass it).
+e2e = ["dep:tauri-plugin-wdio-webdriver"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
@@ -29,10 +34,16 @@ xxhash-rust = { version = "0.8", features = ["xxh3"] }
 walkdir = "2"
 dunce = "1"
 percent-encoding = "2"
+tauri-plugin-wdio-webdriver = { version = "=1.5.1", optional = true }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem", "Win32_Foundation"] }
 winreg = "0.56"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+libc = "0.2"
+objc2-core-text = { version = "0.3", default-features = false, features = ["std", "CTFontManager"] }
+objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFArray", "CFString"] }
 
 [dev-dependencies]
 tempfile = "3"

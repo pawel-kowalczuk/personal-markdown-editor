@@ -40,7 +40,7 @@ function useShortcuts() {
       const globalCmd = GLOBAL_KEYS[combo];
       if (globalCmd) {
         // Ctrl+Tab etc. work everywhere; text-editing inputs keep their own keys otherwise.
-        if (isTextInput(target) && !combo.startsWith("Ctrl+Tab") && !combo.startsWith("Ctrl+Shift+Tab") && combo !== "Ctrl+S" && combo !== "Ctrl+W") return;
+        if (isTextInput(target) && !combo.endsWith("+Tab") && combo !== "Ctrl+S" && combo !== "Ctrl+W") return;
         e.preventDefault();
         e.stopPropagation();
         runCommand(globalCmd);

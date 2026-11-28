@@ -6,6 +6,7 @@ import { useApp } from "../state/store";
 import { activateDoc, closeDoc, closeDocs, closeOthers, moveTab, newDocument, saveDoc } from "../docs/documents";
 import { getView } from "../docs/runtime";
 import { useContextMenu } from "./Menu";
+import { REVEAL_LABEL } from "../app/platform";
 
 export function TabBar() {
   const docs = useApp((s) => s.docs);
@@ -87,7 +88,7 @@ export function TabBar() {
                 { type: "action", label: "Zamknij zakładki po prawej", run: () => closeDocs(docs.slice(i + 1).map((x) => x.id)), disabled: i === docs.length - 1 },
                 { type: "sep" },
                 { type: "action", label: "Kopiuj pełną ścieżkę", run: () => d.path && writeText(d.path), disabled: !d.path },
-                { type: "action", label: "Pokaż w Eksploratorze", run: () => d.path && revealItemInDir(d.path), disabled: !d.path },
+                { type: "action", label: REVEAL_LABEL, run: () => d.path && revealItemInDir(d.path), disabled: !d.path },
               ])
             }
           >

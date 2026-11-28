@@ -18,6 +18,7 @@ import { searchKeymap, search, openSearchPanel } from "@codemirror/search";
 import { HighlightStyle, syntaxHighlighting, indentOnInput, bracketMatching } from "@codemirror/language";
 import { markdown, markdownLanguage, markdownKeymap } from "@codemirror/lang-markdown";
 import { languages } from "@codemirror/language-data";
+import { IS_MAC } from "../app/platform";
 import { tags as t } from "@lezer/highlight";
 import { toggleInline } from "./commands";
 
@@ -178,7 +179,7 @@ export function buildExtensions(opts: { wrap: boolean; lineNumbers: boolean; hoo
       { key: "Mod-Shift-x", run: (v) => toggleInline("~~")(v) },
       { key: "Mod-e", run: (v) => toggleInline("`")(v) },
       { key: "Mod-Shift-c", run: () => (opts.hooks.onCodeBlock(), true) },
-      { key: "Mod-h", run: openReplace, preventDefault: true },
+      { key: IS_MAC ? "Mod-Alt-f" : "Mod-h", run: openReplace, preventDefault: true },
       { key: "Mod-f", run: (v) => openSearchPanel(v), preventDefault: true },
     ]),
   );

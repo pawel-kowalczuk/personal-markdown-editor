@@ -157,7 +157,17 @@ pub fn rename(from: &Path, new_name: &str) -> Result<String, FsError> {
 }
 
 pub fn delete_to_trash(path: &Path) -> Result<(), FsError> {
-    trash::delete(path).map_err(|e| FsError::new("trash", format!("Nie można przenieść do Kosza: {e}")))
+    #[cfg(target_os = "macos")]
+    let result = {
+        // NSFileManager instead of the default Finder AppleScript: no Automation permission prompt.
+        use trash::macos::{DeleteMethod, TrashContextExtMacos};
+        let mut ctx = trash::TrashContext::default();
+        ctx.set_delete_method(DeleteMethod::NsFileManager);
+        ctx.delete(path)
+    };
+    #[cfg(not(target_os = "macos"))]
+    let result = trash::delete(path);
+    result.map_err(|e| FsError::new("trash", format!("Nie można przenieść do Kosza: {e}")))
 }
 
 pub fn delete_permanently(path: &Path) -> Result<(), FsError> {

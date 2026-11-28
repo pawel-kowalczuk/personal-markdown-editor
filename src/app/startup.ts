@@ -43,7 +43,7 @@ export async function startApp(): Promise<void> {
   // Show the window as soon as the first frame with the theme is painted.
   requestAnimationFrame(() => void api.showMainWindow().catch(() => {}));
 
-  if (info.testMode) installTestHooks();
+  if (__MDE_E2E__ && info.testMode) installTestHooks();
 
   // Listen first, then drain the queue, so no path given at launch or by a second
   // instance is lost.
