@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.2 — 2026-11-28
+
+### Dodano
+- Motywy własne: „Zapisz jako nowy motyw…” zapisuje zmodyfikowaną paletę pod własną nazwą bez zmiany motywu źródłowego; motywy własne można edytować, zapisywać, zmieniać im nazwy i usuwać (usunięcie aktywnego motywu przełącza na jego motyw bazowy). Motywy własne są dostępne w ustawieniach (Wygląd, Kolory) i w menu Widok → Motyw.
+- Pytanie „Zapisz / Odrzuć / Anuluj” przy zamykaniu ustawień, przełączaniu motywu (ustawienia, menu) i przejściu do edycji innego motywu, jeśli są niezapisane zmiany kolorów.
+
+### Zmieniono
+- Zmiany kolorów nie są już zapisywane automatycznie: są widoczne na żywo i zapisywane przyciskiem „Zapisz zmiany” (lub odrzucane przyciskiem „Odrzuć zmiany”).
+- „Przywróć domyślne kolory” jest dostępne tylko dla wbudowanych motywów Dark i Deep Dark (wstawia kolory domyślne, zapis przyciskiem „Zapisz zmiany”). Motywów wbudowanych nie można usuwać ani zmieniać ich nazw.
+- Wybór czcionek jest listą rozwijaną (czcionki dołączone do aplikacji i zainstalowane w systemie); lista czcionek edytora źródłowego zawiera Inter. Wcześniej pole z podpowiedziami filtrowało listę po bieżącej wartości, przez co Inter nie był widoczny dla edytora.
+
 ## 1.0.1 — 2026-11-28
 
 ### Zmieniono

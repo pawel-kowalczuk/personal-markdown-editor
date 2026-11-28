@@ -2,13 +2,27 @@ import { useEffect, useMemo, useState } from "react";
 import { X } from "lucide-react";
 import { Modal } from "./Common";
 import { ColorPicker } from "./ColorPicker";
-import { getApp, setApp, useApp } from "../state/store";
+import { confirmDialog, getApp, promptDialog, setApp, toast, useApp } from "../state/store";
 import { applyCodeBlock, commands } from "../app/commands";
 import { updateSettings } from "../app/persist";
 import { getView } from "../docs/runtime";
 import { insertLink, linkContext } from "../editor/commands";
-import { COLOR_GROUPS, DEFAULT_PALETTES, HEX_RE, THEME_NAMES, effectivePalette, type Palette, type ThemeId } from "../settings/themes";
-import { BUNDLED_FONTS, DEFAULT_SETTINGS, LIMITS, sanitizeFontName, type Fonts } from "../settings/settings";
+import { BUILTIN_THEMES, COLOR_GROUPS, DEFAULT_PALETTES, HEX_RE, isBuiltinTheme, samePalette, type Palette, type ThemeId } from "../settings/themes";
+import { BUNDLED_FONTS, DEFAULT_SETTINGS, EDITOR_BUNDLED_FONTS, LIMITS, sanitizeFontName, themeList, themeName, themePalette, type Fonts } from "../settings/settings";
+import {
+  deleteTheme,
+  discardDraft,
+  editedPalette,
+  isDraftDirty,
+  renameTheme,
+  resetDraftToDefaults,
+  resolveUnsavedTheme,
+  saveAsNewTheme,
+  saveDraft,
+  setDraftColor,
+  switchTheme,
+  validateThemeName,
+} from "../settings/themeEditor";
 import { api } from "../lib/api";
 import { restoreRecovered, discardRecovered, type RecoveryChoice } from "../app/startup";
 
@@ -146,41 +160,40 @@ function NumberField({ label, value, min, max, step, onChange, unit }: { label: 
   );
 }
 
-function FontField({ label, value, fonts, onChange }: { label: string; value: string; fonts: string[]; onChange: (v: string) => void }) {
-  const [text, setText] = useState(value);
-  useEffect(() => setText(value), [value]);
-  const id = `font-${label}`;
+/** Font picker: a real list (bundled fonts first, then installed system fonts). */
+function FontField({ label, value, bundled, system, onChange }: { label: string; value: string; bundled: string[]; system: string[]; onChange: (v: string) => void }) {
+  const known = bundled.includes(value) || system.includes(value);
   return (
     <div className="setting-row">
       <span className="name">{label}</span>
-      <input
-        className="input font"
-        list={id}
-        value={text}
-        spellCheck={false}
-        onChange={(e) => {
-          setText(e.target.value);
-          const s = sanitizeFontName(e.target.value, "");
-          if (s) onChange(s);
-        }}
-        onBlur={() => setText(value)}
-        style={{ fontFamily: `"${value}"` }}
-      />
-      <datalist id={id}>
-        {fonts.map((f) => (
-          <option key={f} value={f} />
-        ))}
-      </datalist>
+      <select className="input font" value={value} aria-label={label} onChange={(e) => onChange(sanitizeFontName(e.target.value, value))} style={{ fontFamily: `"${value}"` }}>
+        <optgroup label="Dołączone do aplikacji">
+          {bundled.map((f) => (
+            <option key={f} value={f}>
+              {f}
+            </option>
+          ))}
+        </optgroup>
+        {system.length > 0 && (
+          <optgroup label="Zainstalowane w systemie">
+            {system.map((f) => (
+              <option key={f} value={f}>
+                {f}
+              </option>
+            ))}
+          </optgroup>
+        )}
+        {!known && <option value={value}>{value}</option>}
+      </select>
     </div>
   );
 }
 
-function ColorRow({ theme, k, label, value, isDefault }: { theme: ThemeId; k: keyof Palette; label: string; value: string; isDefault: boolean }) {
+function ColorRow({ themeId, k, label, value, isDefault }: { themeId: string; k: keyof Palette; label: string; value: string; isDefault: boolean }) {
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
   const [text, setText] = useState(value);
   useEffect(() => setText(value), [value]);
-  const set = (hex: string) =>
-    updateSettings((s) => ({ themeOverrides: { ...s.themeOverrides, [theme]: { ...s.themeOverrides[theme], [k]: hex } } }));
+  const set = (hex: string) => setDraftColor(themeId, k, hex);
   const valid = HEX_RE.test(text);
   return (
     <div className="setting-row color-row">
@@ -188,7 +201,7 @@ function ColorRow({ theme, k, label, value, isDefault }: { theme: ThemeId; k: ke
         <span style={{ background: value }} />
       </button>
       <span className="name">
-        {label} {!isDefault && <span className="modified">●</span>}
+        {label} {!isDefault && <span className="modified" title="Różni się od motywu bazowego">●</span>}
       </span>
       <input
         className={`input hex${valid ? "" : " invalid"}`}
@@ -207,27 +220,140 @@ function ColorRow({ theme, k, label, value, isDefault }: { theme: ThemeId; k: ke
   );
 }
 
+function ThemeSwatches({ palette }: { palette: Palette }) {
+  return (
+    <span style={{ display: "flex", gap: 3 }}>
+      {(["uiBg", "sidebarBg", "editorBg", "previewBg", "accent"] as const).map((k) => (
+        <span key={k} style={{ width: 18, height: 18, borderRadius: 3, border: "1px solid var(--border)", background: palette[k] }} />
+      ))}
+    </span>
+  );
+}
+
+function ColorsPage({ colorTheme, setColorTheme }: { colorTheme: string; setColorTheme: (id: string) => void }) {
+  const settings = useApp((s) => s.settings);
+  useApp((s) => s.themeDraft);
+  const builtin = isBuiltinTheme(colorTheme);
+  const custom = settings.customThemes.find((t) => t.id === colorTheme);
+  const baseId: ThemeId = builtin ? (colorTheme as ThemeId) : custom?.base ?? "deepDark";
+  const pal = editedPalette(colorTheme);
+  const dirty = isDraftDirty();
+  const atDefaults = builtin && samePalette(pal, DEFAULT_PALETTES[colorTheme as ThemeId]);
+  const name = themeName(settings, colorTheme);
+
+  const chooseTheme = async (id: string) => {
+    if (id === colorTheme) return;
+    if (await resolveUnsavedTheme("Co zrobić przed przejściem do edycji innego motywu?")) setColorTheme(id);
+  };
+  const saveAsNew = async () => {
+    const n = await promptDialog("Zapisz jako nowy motyw", `Nazwa nowego motywu (na podstawie „${name}”):`, `${name} – kopia`, (v) => validateThemeName(v), "Zapisz motyw");
+    if (n === null) return;
+    const id = saveAsNewTheme(colorTheme, n);
+    setColorTheme(id);
+    toast(`Zapisano motyw „${n.trim()}”.`, "success");
+  };
+  const rename = async () => {
+    if (!custom) return;
+    const n = await promptDialog("Zmień nazwę motywu", "Nowa nazwa motywu:", custom.name, (v) => validateThemeName(v, custom.id), "Zmień nazwę");
+    if (n !== null) renameTheme(custom.id, n);
+  };
+  const remove = async () => {
+    if (!custom) return;
+    const ok = await confirmDialog("Usunąć motyw?", `Motyw „${custom.name}” zostanie trwale usunięty.${settings.theme === custom.id ? ` Aktywnym motywem stanie się „${BUILTIN_THEMES[custom.base]}”.` : ""}`, "Usuń motyw", true);
+    if (!ok) return;
+    deleteTheme(custom.id);
+    setColorTheme(getApp().settings.theme);
+  };
+
+  return (
+    <>
+      <div className="setting-row" style={{ marginTop: 8 }}>
+        <span className="name">Edytowany motyw</span>
+        <select className="input theme-select" value={colorTheme} aria-label="Edytowany motyw" onChange={(e) => void chooseTheme(e.target.value)}>
+          {themeList(settings).map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.name}
+              {t.builtin ? " (wbudowany)" : ""}
+              {t.id === settings.theme ? " – aktywny" : ""}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="theme-actions">
+        <button className="btn primary" disabled={!dirty} onClick={saveDraft} data-action="save-theme">
+          Zapisz zmiany
+        </button>
+        <button className="btn" disabled={!dirty} onClick={discardDraft} data-action="discard-theme">
+          Odrzuć zmiany
+        </button>
+        <button className="btn" onClick={() => void saveAsNew()} data-action="save-as-theme">
+          Zapisz jako nowy motyw…
+        </button>
+        <span className="theme-actions-sep" />
+        {builtin ? (
+          <button className="btn" disabled={atDefaults} onClick={() => resetDraftToDefaults(colorTheme as ThemeId)} data-action="reset-theme" title="Wstawia domyślne kolory motywu – zapisz je przyciskiem „Zapisz zmiany”">
+            Przywróć domyślne kolory
+          </button>
+        ) : (
+          <>
+            <button className="btn" onClick={() => void rename()} data-action="rename-theme">
+              Zmień nazwę…
+            </button>
+            <button className="btn danger" onClick={() => void remove()} data-action="delete-theme">
+              Usuń motyw…
+            </button>
+          </>
+        )}
+      </div>
+      <div className="theme-status">
+        {dirty ? <span className="dirty">● Niezapisane zmiany kolorów motywu „{name}”</span> : <span>Zmiany kolorów są zapisywane dopiero po kliknięciu „Zapisz zmiany”.</span>}
+        {colorTheme !== settings.theme && (
+          <span>
+            {" "}
+            Motyw nie jest aktywny – zmiany nie są widoczne na żywo.{" "}
+            <button className="linkish" onClick={() => void switchTheme(colorTheme)}>
+              Ustaw jako aktywny
+            </button>
+          </span>
+        )}
+      </div>
+      {COLOR_GROUPS.map((g) => (
+        <div key={g.title}>
+          <h3>{g.title}</h3>
+          <div className="color-grid">
+            {g.fields.map((f) => (
+              <ColorRow key={f.key} themeId={colorTheme} k={f.key} label={f.label} value={pal[f.key]} isDefault={pal[f.key].toUpperCase() === DEFAULT_PALETTES[baseId][f.key].toUpperCase()} />
+            ))}
+          </div>
+        </div>
+      ))}
+    </>
+  );
+}
+
 export function SettingsDialog() {
   const open = useApp((s) => s.settingsOpen);
   const settings = useApp((s) => s.settings);
   const [page, setPage] = useState<"look" | "colors" | "fonts" | "editor">("look");
-  const [colorTheme, setColorTheme] = useState<ThemeId>(settings.theme);
+  const [colorTheme, setColorTheme] = useState<string>(settings.theme);
   const [systemFonts, setSystemFonts] = useState<string[]>([]);
   useEffect(() => {
     if (open && !systemFonts.length) void api.listSystemFonts().then(setSystemFonts).catch(() => {});
     if (open) setColorTheme(getApp().settings.theme);
   }, [open]);
-  const fonts = useMemo(() => [...BUNDLED_FONTS, ...systemFonts.filter((f) => !BUNDLED_FONTS.includes(f))], [systemFonts]);
+  const system = useMemo(() => systemFonts.filter((f) => !BUNDLED_FONTS.includes(f)), [systemFonts]);
   if (!open) return null;
-  const close = () => setApp({ settingsOpen: false });
-  const pal = effectivePalette(colorTheme, settings.themeOverrides[colorTheme]);
+  // Leaving the settings with unsaved colour changes asks Zapisz / Odrzuć / Anuluj.
+  const close = async () => {
+    if (await resolveUnsavedTheme("Co zrobić przed zamknięciem ustawień?")) setApp({ settingsOpen: false });
+  };
   const setFont = (patch: Partial<Fonts>) => updateSettings((s) => ({ fonts: { ...s.fonts, ...patch } }));
   const l = settings.layout;
   return (
-    <Modal onCancel={close} wide label="Ustawienia">
+    <Modal onCancel={() => void close()} wide label="Ustawienia">
       <div className="dialog-title">
         Ustawienia
-        <button className="tool" onClick={close} aria-label="Zamknij">
+        <button className="tool" onClick={() => void close()} aria-label="Zamknij">
           <X size={16} />
         </button>
       </div>
@@ -250,17 +376,28 @@ export function SettingsDialog() {
           {page === "look" && (
             <>
               <h3>Motyw</h3>
-              {(Object.keys(THEME_NAMES) as ThemeId[]).map((t) => (
-                <label className="setting-row" key={t}>
-                  <input type="radio" name="theme" className="check" checked={settings.theme === t} onChange={() => updateSettings(() => ({ theme: t }))} />
-                  <span className="name">{THEME_NAMES[t]}</span>
-                  <span style={{ display: "flex", gap: 3 }}>
-                    {(["uiBg", "sidebarBg", "editorBg", "previewBg", "accent"] as const).map((k) => (
-                      <span key={k} style={{ width: 18, height: 18, borderRadius: 3, border: "1px solid var(--border)", background: effectivePalette(t, settings.themeOverrides[t])[k] }} />
-                    ))}
+              {themeList(settings).map((t) => (
+                <label className="setting-row" key={t.id}>
+                  <input type="radio" name="theme" className="check" checked={settings.theme === t.id} onChange={() => void switchTheme(t.id)} />
+                  <span className="name">
+                    {t.name}
+                    {!t.builtin && <span className="theme-kind"> własny</span>}
                   </span>
+                  <ThemeSwatches palette={themePalette(settings, t.id)} />
                 </label>
               ))}
+              <div className="setting-row">
+                <span className="name" />
+                <button
+                  className="btn"
+                  onClick={() => {
+                    setColorTheme(settings.theme);
+                    setPage("colors");
+                  }}
+                >
+                  Edytuj kolory motywu…
+                </button>
+              </div>
               <h3>Panele</h3>
               <Toggle label="Panel boczny" checked={l.sidebar} onChange={(v) => updateSettings((s) => ({ layout: { ...s.layout, sidebar: v } }))} />
               <Toggle label="Struktura dokumentu" checked={l.outline} onChange={(v) => updateSettings((s) => ({ layout: { ...s.layout, outline: v } }))} />
@@ -268,54 +405,18 @@ export function SettingsDialog() {
               <Toggle label="Podgląd" checked={l.preview} onChange={(v) => updateSettings((s) => ({ layout: { ...s.layout, preview: v || !s.layout.editor } }))} />
             </>
           )}
-          {page === "colors" && (
-            <>
-              <div className="setting-row" style={{ marginTop: 8 }}>
-                <span className="name">Edytowany motyw</span>
-                <select className="input" value={colorTheme} onChange={(e) => setColorTheme(e.target.value as ThemeId)}>
-                  {(Object.keys(THEME_NAMES) as ThemeId[]).map((t) => (
-                    <option key={t} value={t}>
-                      {THEME_NAMES[t]}
-                      {t === settings.theme ? " (aktywny)" : ""}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  className="btn"
-                  onClick={() => updateSettings((s) => ({ themeOverrides: { ...s.themeOverrides, [colorTheme]: {} } }))}
-                  disabled={Object.keys(settings.themeOverrides[colorTheme]).length === 0}
-                >
-                  Przywróć domyślne kolory motywu
-                </button>
-              </div>
-              {colorTheme !== settings.theme && (
-                <div className="setting-row" style={{ color: "var(--text-muted)" }}>
-                  Zmiany dotyczą motywu {THEME_NAMES[colorTheme]}, który nie jest obecnie aktywny.
-                </div>
-              )}
-              {COLOR_GROUPS.map((g) => (
-                <div key={g.title}>
-                  <h3>{g.title}</h3>
-                  <div className="color-grid">
-                    {g.fields.map((f) => (
-                      <ColorRow key={f.key} theme={colorTheme} k={f.key} label={f.label} value={pal[f.key]} isDefault={pal[f.key].toUpperCase() === DEFAULT_PALETTES[colorTheme][f.key].toUpperCase()} />
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </>
-          )}
+          {page === "colors" && <ColorsPage colorTheme={colorTheme} setColorTheme={setColorTheme} />}
           {page === "fonts" && (
             <>
               <h3>Interfejs</h3>
-              <FontField label="Czcionka interfejsu" value={settings.fonts.ui} fonts={fonts} onChange={(v) => setFont({ ui: v })} />
+              <FontField label="Czcionka interfejsu" value={settings.fonts.ui} bundled={BUNDLED_FONTS} system={system} onChange={(v) => setFont({ ui: v })} />
               <NumberField label="Rozmiar" value={settings.fonts.uiSize} min={LIMITS.uiSize[0]} max={LIMITS.uiSize[1]} step={1} unit="px" onChange={(v) => setFont({ uiSize: v })} />
               <h3>Edytor</h3>
-              <FontField label="Czcionka edytora" value={settings.fonts.editor} fonts={fonts} onChange={(v) => setFont({ editor: v })} />
+              <FontField label="Czcionka edytora" value={settings.fonts.editor} bundled={EDITOR_BUNDLED_FONTS} system={system} onChange={(v) => setFont({ editor: v })} />
               <NumberField label="Rozmiar" value={settings.fonts.editorSize} min={LIMITS.editorSize[0]} max={LIMITS.editorSize[1]} step={1} unit="px" onChange={(v) => setFont({ editorSize: v })} />
               <NumberField label="Wysokość wiersza" value={settings.fonts.editorLineHeight} min={LIMITS.editorLineHeight[0]} max={LIMITS.editorLineHeight[1]} step={0.05} onChange={(v) => setFont({ editorLineHeight: v })} />
               <h3>Podgląd</h3>
-              <FontField label="Czcionka podglądu" value={settings.fonts.preview} fonts={fonts} onChange={(v) => setFont({ preview: v })} />
+              <FontField label="Czcionka podglądu" value={settings.fonts.preview} bundled={BUNDLED_FONTS} system={system} onChange={(v) => setFont({ preview: v })} />
               <NumberField label="Rozmiar" value={settings.fonts.previewSize} min={LIMITS.previewSize[0]} max={LIMITS.previewSize[1]} step={1} unit="px" onChange={(v) => setFont({ previewSize: v })} />
               <NumberField label="Wysokość wiersza" value={settings.fonts.previewLineHeight} min={LIMITS.previewLineHeight[0]} max={LIMITS.previewLineHeight[1]} step={0.05} onChange={(v) => setFont({ previewLineHeight: v })} />
               <div className="setting-row" style={{ marginTop: 10 }}>

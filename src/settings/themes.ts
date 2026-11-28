@@ -3,7 +3,17 @@
 
 export type ThemeId = "deepDark" | "dark";
 
-export const THEME_NAMES: Record<ThemeId, string> = { deepDark: "Deep Dark", dark: "Dark" };
+export const BUILTIN_THEMES: Record<ThemeId, string> = { deepDark: "Deep Dark", dark: "Dark" };
+/** @deprecated use BUILTIN_THEMES */
+export const THEME_NAMES = BUILTIN_THEMES;
+
+export function isBuiltinTheme(id: unknown): id is ThemeId {
+  return id === "deepDark" || id === "dark";
+}
+
+export function samePalette(a: Palette, b: Palette): boolean {
+  return (Object.keys(a) as (keyof Palette)[]).every((k) => a[k].toUpperCase() === b[k].toUpperCase());
+}
 
 export interface Palette {
   uiBg: string;

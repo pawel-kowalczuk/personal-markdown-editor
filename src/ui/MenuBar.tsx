@@ -3,6 +3,8 @@ import { PopupMenu, type MenuEntry } from "./Menu";
 import { useApp, setApp } from "../state/store";
 import { openFile, openFolder } from "../docs/documents";
 import { updateSettings } from "../app/persist";
+import { themeList } from "../settings/settings";
+import { switchTheme } from "../settings/themeEditor";
 import { basename } from "../markdown/urls";
 
 function recentEntries(list: string[], open: (p: string) => unknown, clear: () => void): MenuEntry[] {
@@ -111,8 +113,11 @@ export function MenuBar() {
         { type: "cmd", id: "view.syncScroll" },
         { type: "cmd", id: "view.syncSelection" },
         { type: "sep" },
-        { type: "cmd", id: "view.themeDeepDark" },
-        { type: "cmd", id: "view.themeDark" },
+        {
+          type: "sub",
+          label: "Motyw",
+          items: themeList(settings).map((t) => ({ type: "action" as const, label: t.name, checked: settings.theme === t.id, run: () => switchTheme(t.id) })),
+        },
         { type: "sep" },
         { type: "cmd", id: "app.settings" },
       ],

@@ -27,10 +27,17 @@ Specyfikacja: `docs/SPEC.md`. Aktualizowany po każdym istotnym etapie.
 - [x] Nowe zaznaczenie zastępuje poprzednie w obu panelach (`src/ui/PreviewPane.tsx`).
 - [x] Testy: 80 Vitest, 16 Rust, 28/28 E2E (release i aktualizacja instalacji), weryfikacja aktualizacji 1.0.0 → 1.0.1.
 
+## Wersja 1.0.2
+- [x] Motywy własne i zapis kolorów przyciskiem (`src/settings/themeEditor.ts`, `src/ui/Dialogs.tsx`), pytanie Zapisz/Odrzuć/Anuluj, motywy w menu.
+- [x] Lista rozwijana czcionek (Inter dostępny dla edytora).
+- [x] Testy: 88 Vitest, 16 Rust, 29/29 E2E (release i aktualizacja 1.0.1 → 1.0.2).
+- [x] `release/` zawiera wszystkie wydania (1.0.0, 1.0.1, 1.0.2) + `RELEASES.md`.
+
 ## Pozostałe (wymagają ingerencji w system lub ręcznej akcji)
 - Test przy fizycznie odłączonej sieci, systemowe skalowanie Windows, instalacja na systemie bez WebView2.
 
 ## Decyzje techniczne
+- Wydania: każdy instalator zostaje w `release/` (bez usuwania i nadpisywania starszych), indeks w `release/RELEASES.md`.
 - Własny renderer mdast→DOM (mapa źródłowa, brak innerHTML); parsowanie w Web Workerze z fallbackiem na wątek główny (Vite dev wstrzykuje klienta HMR do workera).
 - Jeden EditorView, EditorState per dokument.
 - Okno tworzone w `setup()` (on_navigation), pokazywane po pierwszym renderze.

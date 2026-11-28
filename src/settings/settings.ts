@@ -1,5 +1,13 @@
 // Application settings: schema, defaults, validation and application to the DOM.
-import { DEFAULT_PALETTES, HEX_RE, cssVarName, effectivePalette, type Palette, type ThemeId } from "./themes";
+import { BUILTIN_THEMES, DEFAULT_PALETTES, HEX_RE, cssVarName, effectivePalette, isBuiltinTheme, type Palette, type ThemeId } from "./themes";
+
+/** A user theme: a full palette derived from one of the built-in themes. */
+export interface CustomTheme {
+  id: string;
+  name: string;
+  base: ThemeId;
+  palette: Palette;
+}
 
 export interface Fonts {
   ui: string;
@@ -26,8 +34,11 @@ export interface Layout {
 
 export interface Settings {
   version: 1;
-  theme: ThemeId;
+  /** Active theme: a built-in id ("deepDark" | "dark") or a custom theme id. */
+  theme: string;
+  /** Saved modifications of the built-in themes (can be reset to defaults). */
   themeOverrides: Record<ThemeId, Partial<Palette>>;
+  customThemes: CustomTheme[];
   fonts: Fonts;
   editor: { wrap: boolean; lineNumbers: boolean };
   sync: { scroll: boolean; selection: boolean };
@@ -38,11 +49,14 @@ export interface Settings {
 }
 
 export const BUNDLED_FONTS = ["Inter", "JetBrains Mono"];
+/** Fonts offered for the source editor (bundled ones first). */
+export const EDITOR_BUNDLED_FONTS = ["JetBrains Mono", "Inter"];
 
 export const DEFAULT_SETTINGS: Settings = {
   version: 1,
   theme: "deepDark",
   themeOverrides: { deepDark: {}, dark: {} },
+  customThemes: [],
   fonts: {
     ui: "Inter",
     editor: "JetBrains Mono",
@@ -96,6 +110,28 @@ function palette(v: unknown, theme: ThemeId): Partial<Palette> {
   return out;
 }
 
+export const THEME_NAME_MAX = 40;
+
+export function cleanThemeName(v: unknown): string {
+  return typeof v === "string" ? v.replace(/[\u0000-\u001f]/g, "").trim().slice(0, THEME_NAME_MAX) : "";
+}
+
+function customThemes(v: unknown): CustomTheme[] {
+  if (!Array.isArray(v)) return [];
+  const out: CustomTheme[] = [];
+  const names = new Set<string>(Object.values(BUILTIN_THEMES).map((n) => n.toLowerCase()));
+  for (const t of v.slice(0, 50)) {
+    if (!t || typeof t !== "object") continue;
+    const id = typeof t.id === "string" && /^c_[a-z0-9]{1,24}$/.test(t.id) ? t.id : null;
+    const name = cleanThemeName(t.name);
+    if (!id || !name || names.has(name.toLowerCase()) || out.some((x) => x.id === id)) continue;
+    const base: ThemeId = isBuiltinTheme(t.base) ? t.base : "deepDark";
+    names.add(name.toLowerCase());
+    out.push({ id, name, base, palette: effectivePalette(base, palette(t.palette, base)) });
+  }
+  return out;
+}
+
 /** Validates untrusted settings data; anything invalid falls back to defaults. */
 export function normalizeSettings(raw: unknown): Settings {
   const d = DEFAULT_SETTINGS;
@@ -105,8 +141,9 @@ export function normalizeSettings(raw: unknown): Settings {
   const ov = (r.themeOverrides ?? {}) as Record<string, unknown>;
   const s: Settings = {
     version: 1,
-    theme: r.theme === "dark" || r.theme === "deepDark" ? r.theme : d.theme,
+    theme: d.theme,
     themeOverrides: { deepDark: palette(ov.deepDark, "deepDark"), dark: palette(ov.dark, "dark") },
+    customThemes: customThemes(r.customThemes),
     fonts: {
       ui: sanitizeFontName(f.ui, d.fonts.ui),
       editor: sanitizeFontName(f.editor, d.fonts.editor),
@@ -132,6 +169,7 @@ export function normalizeSettings(raw: unknown): Settings {
     recentFiles: strList(r.recentFiles),
     recentFolders: strList(r.recentFolders),
   };
+  if (typeof r.theme === "string" && (isBuiltinTheme(r.theme) || s.customThemes.some((t) => t.id === r.theme))) s.theme = r.theme;
   // Never allow a layout where neither editor nor preview is visible.
   if (!s.layout.editor && !s.layout.preview) s.layout.editor = true;
   return s;
@@ -142,9 +180,29 @@ function fontStack(name: string, mono: boolean): string {
   return `"${name}", ${fallback}`;
 }
 
-/** Applies theme colours and typography as CSS custom properties on :root. */
-export function applySettingsToDom(s: Settings, root: HTMLElement = document.documentElement): void {
-  const pal = effectivePalette(s.theme, s.themeOverrides[s.theme]);
+/** Saved palette of a theme (built-in with its overrides, or a custom theme). */
+export function themePalette(s: Settings, id: string): Palette {
+  if (isBuiltinTheme(id)) return effectivePalette(id, s.themeOverrides[id]);
+  const c = s.customThemes.find((t) => t.id === id);
+  return c ? { ...c.palette } : effectivePalette("deepDark", s.themeOverrides.deepDark);
+}
+
+export function themeName(s: Settings, id: string): string {
+  if (isBuiltinTheme(id)) return BUILTIN_THEMES[id];
+  return s.customThemes.find((t) => t.id === id)?.name ?? id;
+}
+
+export function themeList(s: Settings): { id: string; name: string; builtin: boolean }[] {
+  return [
+    ...(Object.keys(BUILTIN_THEMES) as ThemeId[]).map((id) => ({ id, name: BUILTIN_THEMES[id], builtin: true })),
+    ...s.customThemes.map((t) => ({ id: t.id, name: t.name, builtin: false })),
+  ];
+}
+
+/** Applies theme colours and typography as CSS custom properties on :root.
+ *  `livePalette` (unsaved colour edits of the active theme) takes precedence. */
+export function applySettingsToDom(s: Settings, root: HTMLElement = document.documentElement, livePalette?: Palette | null): void {
+  const pal = livePalette ?? themePalette(s, s.theme);
   for (const [k, v] of Object.entries(pal)) root.style.setProperty(cssVarName(k), v);
   root.style.setProperty("--font-ui", fontStack(s.fonts.ui, false));
   root.style.setProperty("--font-editor", fontStack(s.fonts.editor, true));
@@ -154,7 +212,7 @@ export function applySettingsToDom(s: Settings, root: HTMLElement = document.doc
   root.style.setProperty("--preview-size", `${s.fonts.previewSize}px`);
   root.style.setProperty("--editor-line-height", String(s.fonts.editorLineHeight));
   root.style.setProperty("--preview-line-height", String(s.fonts.previewLineHeight));
-  root.dataset.theme = s.theme;
+  root.dataset.theme = isBuiltinTheme(s.theme) ? s.theme : s.customThemes.find((t) => t.id === s.theme)?.base ?? "deepDark";
 }
 
 export function pushRecent(list: string[], item: string, max = 12): string[] {

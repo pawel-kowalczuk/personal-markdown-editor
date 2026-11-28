@@ -22,6 +22,7 @@ import {
 } from "../docs/documents";
 import { getApp, setApp } from "../state/store";
 import { updateSettings } from "./persist";
+import { switchTheme } from "../settings/themeEditor";
 
 export interface Command {
   label: string;
@@ -186,8 +187,8 @@ export const commands: Record<string, Command> = {
     run: () => updateSettings((s) => ({ sync: { ...s.sync, selection: !s.sync.selection } })),
     checked: () => getApp().settings.sync.selection,
   },
-  "view.themeDeepDark": { label: "Motyw Deep Dark", run: () => updateSettings(() => ({ theme: "deepDark" })), checked: () => getApp().settings.theme === "deepDark" },
-  "view.themeDark": { label: "Motyw Dark", run: () => updateSettings(() => ({ theme: "dark" })), checked: () => getApp().settings.theme === "dark" },
+  "view.themeDeepDark": { label: "Motyw Deep Dark", run: () => switchTheme("deepDark"), checked: () => getApp().settings.theme === "deepDark" },
+  "view.themeDark": { label: "Motyw Dark", run: () => switchTheme("dark"), checked: () => getApp().settings.theme === "dark" },
 
   "help.shortcuts": { label: "Skróty klawiaturowe", shortcut: "F1", run: () => setApp({ shortcutsOpen: true }) },
   "help.about": { label: "O programie", run: () => setApp({ aboutOpen: true }) },

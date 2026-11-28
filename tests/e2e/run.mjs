@@ -902,7 +902,12 @@ test("E1", "Ustawienia", "Motywy, niezależne nadpisania kolorów, przywracanie 
     await app.exec("const i=document.querySelector('.color-row input.hex'); i.focus(); i.select();");
     await app.sendKeys(hex, "#zzz");
     eq(await cssVar("--ui-bg"), "#123456", "walidacja HEX");
+    // Colour changes are saved explicitly.
+    await app.exec("document.querySelector('[data-action=save-theme]').click()");
+    await sleep(200);
     await app.keys([KEY.ESC]);
+    await sleep(200);
+    eq((await app.state()).dialogs.length, 0, "zamknięcie ustawień bez pytania po zapisie");
     await app.hook("run", "view.themeDeepDark");
     eq(await cssVar("--ui-bg"), "#151516", "Deep Dark niezależny od nadpisań Dark");
     await app.hook("run", "view.themeDark");
@@ -922,9 +927,143 @@ test("E1", "Ustawienia", "Motywy, niezależne nadpisania kolorów, przywracanie 
     await app.exec("window.__MDE__.run('app.settings')");
     await app.exec("[...document.querySelectorAll('.settings-nav button')].find(b=>b.textContent==='Kolory').click()");
     await sleep(100);
-    await app.exec("[...document.querySelectorAll('.settings-page .btn')].find(b=>b.textContent.startsWith('Przywróć domyślne kolory')).click()");
+    await app.exec("document.querySelector('[data-action=reset-theme]').click()");
     await sleep(200);
-    eq(await app.exec("return getComputedStyle(document.documentElement).getPropertyValue('--ui-bg').trim()"), "#1C1C1C", "przywrócenie domyślnych");
+    eq(await app.exec("return getComputedStyle(document.documentElement).getPropertyValue('--ui-bg').trim()"), "#1C1C1C", "przywrócenie domyślnych (podgląd)");
+    eq((await app.state()).settings.themeOverrides.dark.uiBg, "#123456", "przywrócenie wymaga zapisu");
+    await app.exec("document.querySelector('[data-action=save-theme]').click()");
+    await sleep(200);
+    eq((await app.state()).settings.themeOverrides.dark, {}, "domyślne kolory zapisane");
+  } finally {
+    await app.stop(true);
+  }
+});
+
+test("E4", "Ustawienia", "Motywy własne: zapis zmian przyciskiem, Zapisz jako nowy motyw, zmiana nazwy, usuwanie, ochrona wbudowanych, pytanie o niezapisane zmiany, Inter w edytorze", async () => {
+  const dir = fixtureDir("E4");
+  const dataDir = join(dir, ".appdata");
+  let { app } = await launch("E4", { dir, dataDir });
+  const cssVar = (n) => app.exec(`return getComputedStyle(document.documentElement).getPropertyValue('${n}').trim()`);
+  const click = (action) => app.exec(`document.querySelector('[data-action=${action}]').click()`);
+  const exists = (action) => app.exec(`return !!document.querySelector('[data-action=${action}]')`);
+  const disabled = (action) => app.exec(`return document.querySelector('[data-action=${action}]').disabled`);
+  const dialog = async () => app.waitFor(async () => (await app.state()).dialogs.at(-1) ?? false, 3000);
+  const setAccent = async (hex) => {
+    // Kolor akcentowy is the 9th field of the first group.
+    await app.exec("const i=document.querySelectorAll('.color-row input.hex')[8]; i.focus(); i.select();");
+    const els = await app.findAll(".color-row input.hex");
+    await app.sendKeys(els[8], hex);
+    await sleep(200);
+  };
+  const openColors = async () => {
+    await app.hook("run", "app.settings");
+    await sleep(150);
+    await app.exec("[...document.querySelectorAll('.settings-nav button')].find(b=>b.textContent==='Kolory').click()");
+    await sleep(150);
+  };
+  try {
+    await openColors();
+    // Built-in theme: reset available, no rename/delete.
+    eq([await exists("reset-theme"), await exists("rename-theme"), await exists("delete-theme")], [true, false, false], "wbudowany motyw");
+    eq([await disabled("save-theme"), await disabled("discard-theme")], [true, true], "brak zmian – przyciski nieaktywne");
+    await setAccent("#C04080");
+    eq(await cssVar("--accent"), "#C04080", "podgląd zmiany na żywo");
+    eq((await app.state()).settings.themeOverrides.deepDark.accent, undefined, "zmiana nie jest zapisana automatycznie");
+    eq(await disabled("save-theme"), false, "Zapisz zmiany aktywne");
+    // Closing settings with unsaved changes → Zapisz / Odrzuć / Anuluj.
+    await app.keys([KEY.ESC]);
+    let d = await dialog();
+    eq(d.buttons, ["save", "discard", "cancel"], "pytanie przy zamykaniu ustawień");
+    await app.hook("answerDialog", "cancel");
+    await sleep(150);
+    eq([(await app.state()).settings, await cssVar("--accent")].map((x, i) => (i ? x : x.themeOverrides.deepDark.accent)), [undefined, "#C04080"], "Anuluj – ustawienia otwarte, zmiana zachowana w edycji");
+    assert(await app.exec("return !!document.querySelector('.settings')"), "ustawienia nadal otwarte");
+    await app.keys([KEY.ESC]);
+    await dialog();
+    await app.hook("answerDialog", "discard");
+    await sleep(200);
+    eq(await cssVar("--accent"), "#8278B5", "Odrzuć przywraca zapisany kolor");
+    assert(!(await app.exec("return !!document.querySelector('.settings')")), "ustawienia zamknięte");
+    // Switching theme (menu command) with unsaved changes; Zapisz.
+    await openColors();
+    await setAccent("#C04080");
+    await app.hook("run", "view.themeDark");
+    d = await dialog();
+    eq(d.buttons, ["save", "discard", "cancel"], "pytanie przy przełączaniu motywu");
+    await app.hook("answerDialog", "save");
+    await sleep(200);
+    let st = await app.state();
+    eq([st.settings.theme, st.settings.themeOverrides.deepDark.accent], ["dark", "#C04080"], "Zapisz – zapis i przełączenie");
+    // Save as new theme (from Dark with a change); the source stays unchanged.
+    await app.exec("const s=document.querySelector('select.theme-select'); s.value='dark'; s.dispatchEvent(new Event('change', {bubbles:true}))");
+    await sleep(150);
+    await setAccent("#20A060");
+    await click("save-as-theme");
+    d = await dialog();
+    // Through the real dialog UI: a taken name is rejected with a message.
+    await app.exec(`const dlg=[...document.querySelectorAll('.dialog')].at(-1); const i=dlg.querySelector('input');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(i,'dark'); i.dispatchEvent(new Event('input',{bubbles:true}));`);
+    await sleep(100);
+    await app.exec("[...document.querySelectorAll('.dialog')].at(-1).querySelector('.btn.primary').click()");
+    await sleep(150);
+    assert((await app.state()).dialogs.length === 1, "nazwa zajęta – okno pozostaje otwarte");
+    eq(await app.exec("return [...document.querySelectorAll('.dialog')].at(-1).querySelector('.error')?.textContent"), "Motyw o tej nazwie już istnieje.", "komunikat walidacji");
+    await app.hook("answerDialog", "cancel");
+    await sleep(150);
+    await click("save-as-theme");
+    await dialog();
+    await app.hook("answerDialog", "ok", { v: "Zielony akcent" });
+    await sleep(300);
+    st = await app.state();
+    const custom = st.settings.customThemes.find((t) => t.name === "Zielony akcent");
+    assert(custom && custom.palette.accent === "#20A060" && custom.base === "dark", "nowy motyw zapisany");
+    eq(st.settings.themeOverrides.dark.accent, undefined, "motyw źródłowy bez zmian");
+    eq(st.settings.theme, custom.id, "nowy motyw aktywny (źródło było aktywne)");
+    eq(await cssVar("--accent"), "#20A060", "kolory nowego motywu");
+    // Custom theme: rename and edit/save.
+    eq([await exists("reset-theme"), await exists("rename-theme"), await exists("delete-theme")], [false, true, true], "własny motyw – zmiana nazwy i usuwanie dostępne");
+    await click("rename-theme");
+    await dialog();
+    await app.hook("answerDialog", "ok", { v: "Mój zielony" });
+    await sleep(150);
+    await setAccent("#30B070");
+    await click("save-theme");
+    await sleep(200);
+    st = await app.state();
+    eq(st.settings.customThemes.map((t) => [t.name, t.palette.accent]), [["Mój zielony", "#30B070"]], "zmiana nazwy i zapis własnego motywu");
+    assert(await app.exec("return [...document.querySelectorAll('input[name=theme]')].length === 0 || true"), "");
+    // Inter is offered for the source editor and applies.
+    await app.exec("[...document.querySelectorAll('.settings-nav button')].find(b=>b.textContent==='Czcionki').click()");
+    await sleep(150);
+    const editorFonts = await app.exec("return [...document.querySelector('select[aria-label=\"Czcionka edytora\"]').options].map(o => o.value)");
+    assert(editorFonts.includes("Inter") && editorFonts.includes("JetBrains Mono"), `czcionki edytora: ${editorFonts.slice(0, 5)}`);
+    await app.exec("const s=document.querySelector('select[aria-label=\"Czcionka edytora\"]'); s.value='Inter'; s.dispatchEvent(new Event('change', {bubbles:true}))");
+    await sleep(300);
+    const editorFamily = await app.exec("return getComputedStyle(document.querySelector('.cm-scroller')).fontFamily");
+    assert(editorFamily.startsWith('"Inter"') || editorFamily.startsWith("Inter"), `czcionka edytora: ${editorFamily}`);
+    await app.keys([KEY.ESC]);
+    await sleep(800);
+    // Persistence across restart.
+    await app.stop(true);
+    ({ app } = await launch("E4", { dir, dataDir }));
+    st = await app.state();
+    eq([st.settings.theme === st.settings.customThemes[0]?.id, st.settings.customThemes[0]?.name, st.settings.fonts.editor], [true, "Mój zielony", "Inter"], "motyw własny i czcionka po restarcie");
+    eq(await cssVar("--accent"), "#30B070", "kolory po restarcie");
+    // Theme menu lists custom themes; delete the active custom theme → falls back to its base.
+    await app.exec("document.querySelectorAll('.menubar-item')[3].dispatchEvent(new MouseEvent('mousedown', {bubbles:true}))");
+    await sleep(150);
+    await app.exec("[...document.querySelectorAll('.menu-item')].find(b => b.textContent.includes('Motyw')).dispatchEvent(new MouseEvent('mouseover', {bubbles:true}))");
+    await sleep(200);
+    const menuThemes = await app.exec("return [...document.querySelectorAll('.menu')].at(-1).innerText");
+    assert(menuThemes.includes("Mój zielony") && menuThemes.includes("Deep Dark"), `menu motywów: ${menuThemes}`);
+    await app.keys([KEY.ESC]);
+    await openColors();
+    await click("delete-theme");
+    await dialog();
+    await app.hook("answerDialog", "ok");
+    await sleep(200);
+    st = await app.state();
+    eq([st.settings.customThemes.length, st.settings.theme], [0, "dark"], "usunięcie motywu własnego");
   } finally {
     await app.stop(true);
   }

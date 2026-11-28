@@ -13,7 +13,8 @@ export function updateSettings(fn: (s: Settings) => Partial<Settings>): void {
   const next = normalizeSettings({ ...cur, ...fn(cur) });
   const editorChanged = next.editor.wrap !== cur.editor.wrap || next.editor.lineNumbers !== cur.editor.lineNumbers;
   setApp({ settings: next });
-  applySettingsToDom(next);
+  const draft = getApp().themeDraft;
+  applySettingsToDom(next, document.documentElement, draft && draft.themeId === next.theme ? draft.palette : null);
   if (editorChanged) reconfigureView();
   clearTimeout(settingsTimer);
   settingsTimer = window.setTimeout(() => void saveSettingsNow(), 400);

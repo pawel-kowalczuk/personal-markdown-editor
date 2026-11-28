@@ -1,14 +1,14 @@
 # Testy i wyniki
 
-Środowisko: Windows 10 Home 19045, i7-6700K (4C/8T), 32 GB RAM, WebView2 158.0.4370.45, skalowanie 100%. Data: 2026-11-28. Wersja: **1.0.1**.
+Środowisko: Windows 10 Home 19045, i7-6700K (4C/8T), 32 GB RAM, WebView2 158.0.4370.45, skalowanie 100%. Data: 2026-11-28. Wersja: **1.0.2**.
 
 ## Uruchamianie
 
 ```powershell
-npm test                      # Vitest (80 testów: mapowanie zaznaczeń, komendy, ustawienia, URL, render)
+npm test                      # Vitest (88 testów: mapowanie zaznaczeń, komendy, ustawienia, URL, render)
 npm run test:rust             # cargo test (16 testów: zapis, kodowania, konflikty, blokady, junction, mdasset)
 npm run testdata              # dane wydajnościowe w test-data/generated
-node tests/e2e/run.mjs        # 28 scenariuszy WebDriver na prawdziwej aplikacji (MDE_EXE = inny exe)
+node tests/e2e/run.mjs        # 29 scenariuszy WebDriver na prawdziwej aplikacji (MDE_EXE = inny exe)
 node tests/e2e/perf.mjs       # pomiary wydajności
 node tests/e2e/screens.mjs    # zrzuty do kontroli wizualnej
 node tests/e2e/upgrade-check.mjs <exe> <kopia-danych>   # wczytanie ustawień/sesji poprzedniej wersji
@@ -20,11 +20,11 @@ E2E wymaga `tauri-driver` (`cargo install tauri-driver`) i `msedgedriver.exe` w 
 
 | Zestaw | Wynik |
 |---|---|
-| Vitest (jednostkowe/integracyjne, jsdom) | **80/80 PASS** |
+| Vitest (jednostkowe/integracyjne, jsdom) | **88/88 PASS** |
 | cargo test | **16/16 PASS** |
-| E2E na buildzie release 1.0.1 (`target/release`) | **28/28 PASS** |
-| E2E na aplikacji zaktualizowanej z 1.0.0 do 1.0.1 instalatorem z `release/` | **28/28 PASS** |
-| Aktualizacja 1.0.0 → 1.0.1 na rzeczywistej instalacji (stan przed/po + wczytanie kopii danych) | **PASS** (szczegóły niżej) |
+| E2E na buildzie release 1.0.2 (`target/release`) | **29/29 PASS** |
+| E2E na aplikacji zaktualizowanej z 1.0.1 do 1.0.2 instalatorem z `release/` | **29/29 PASS** |
+| Aktualizacja 1.0.0 → 1.0.1 oraz 1.0.1 → 1.0.2 na rzeczywistej instalacji (stan przed/po + wczytanie kopii danych) | **PASS** (szczegóły niżej) |
 
 ## Powiązanie wymagań z testami
 
@@ -55,6 +55,7 @@ E2E wymaga `tauri-driver` (`cargo install tauri-driver`) i `msedgedriver.exe` w 
 | E: motywy, nadpisania per motyw, walidacja HEX, przywracanie, panele, trwałość | E2E E1 | PASS |
 | E: przywracanie sesji | E2E E2 | PASS |
 | E: skróty i kontekst pól tekstowych | E2E E3 | PASS |
+| E (1.0.2): kolory zapisywane przyciskiem „Zapisz zmiany” (podgląd na żywo bez zapisu), „Odrzuć zmiany”, „Zapisz jako nowy motyw” (źródło bez zmian, walidacja zajętej nazwy w oknie), edycja/zapis/zmiana nazwy/usunięcie motywu własnego, brak zmiany nazwy/usuwania dla Dark i Deep Dark, przywracanie domyślnych tylko dla wbudowanych, pytanie Zapisz/Odrzuć/Anuluj przy zamykaniu ustawień i przełączaniu motywu, motywy własne w menu, trwałość po restarcie, Inter na liście czcionek edytora i jego zastosowanie | E2E E4, E1 (zaktualizowany), Vitest themes (8 testów) | PASS |
 | E: kontrola wizualna | zrzuty `tests/e2e/screens.mjs`; poprawiono 4 usterki | PASS (ręcznie) |
 | E: skalowanie 125% / 150% | emulacja WebView2 `--force-device-scale-factor=1.25/1.5` + zrzuty okna (`tests/e2e/.work/screens/scale-*.png`): układ, pasek narzędzi, zakładki i pasek stanu poprawne. Zmiana systemowego skalowania Windows nie była wykonywana (ingerencja w ustawienia użytkownika) | PASS (emulacja) |
 | F: skrypty, aktywny HTML, schematy URL, brak żądań sieciowych, brak API Tauri | E2E F1, Vitest url policy | PASS |
@@ -110,3 +111,7 @@ Procedura: zrzut stanu (`scripts/upgrade-snapshot.ps1`) przed i po cichej instal
 | 1.0.1 wczytuje ustawienia 1.0.0 (motyw, własne kolory, czcionki, układ, synchronizacje, ostatnie pliki) | — | zgodne | PASS |
 | 1.0.1 przywraca sesję 1.0.0 (3/3 zakładki, aktywna zakładka, brak zmian w dokumentach) | — | zgodne | PASS |
 | Czas instalacji aktualizacji | — | 1,6 s | — |
+
+## Aktualizacja 1.0.1 → 1.0.2 (rzeczywista instalacja użytkownika)
+
+Ta sama procedura co dla 1.0.1. Wynik: wersja exe i wpisu deinstalacji 1.0.1 → 1.0.2; `settings.json`, `session.json`, kopie robocze i `.window-state.json` identyczne (SHA-256); wartość domyślna `.md`, UserChoice, `OpenWithProgids`, ProgID, wpis `Applications` – bez zmian; skrót w menu Start zachowany; skrót na pulpicie utworzony przez tryb cichy usunięty (nie istniał wcześniej). Wersja 1.0.2 wczytuje ustawienia 1.0.1 – w tym zapisane wcześniej zmiany kolorów motywu Deep Dark jako zmiany motywu wbudowanego – oraz przywraca sesję (3/3 zakładki, aktywna zakładka). E2E na zaktualizowanej instalacji: 29/29 PASS.

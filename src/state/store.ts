@@ -5,6 +5,7 @@ import type { Encoding, LineEnding } from "../lib/api";
 import type { OutlineItem } from "../markdown/parse";
 import { DEFAULT_SETTINGS, type Settings } from "../settings/settings";
 import type { RecoveryChoice } from "../app/startup";
+import type { ThemeDraft } from "../settings/themeEditor";
 
 export type Conflict =
   | { kind: "modified"; diskHash: string }
@@ -88,6 +89,8 @@ interface AppState {
   aboutOpen: boolean;
   recoveryOpen: boolean;
   recoveryEntries: RecoveryChoice[];
+  /** Unsaved colour edits of one theme (see settings/themeEditor.ts). */
+  themeDraft: ThemeDraft | null;
   dropActive: boolean;
   linkDialog: { text: string; url: string } | null;
   codeDialog: boolean;
@@ -112,6 +115,7 @@ export const useApp = create<AppState>(() => ({
   aboutOpen: false,
   recoveryOpen: false,
   recoveryEntries: [],
+  themeDraft: null,
   dropActive: false,
   linkDialog: null,
   codeDialog: false,

@@ -988,3 +988,47 @@ input[type="checkbox"].check {
   padding: 4px 10px;
   font-size: 12px;
 }
+
+/* Theme editing (Settings → Kolory) */
+.theme-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 4px;
+}
+.theme-actions .btn {
+  height: 26px;
+  padding: 0 10px;
+}
+.theme-actions-sep {
+  flex: 1;
+}
+.theme-status {
+  min-height: 20px;
+  color: var(--text-muted);
+  font-size: 12px;
+  margin-bottom: 2px;
+}
+.theme-status .dirty {
+  color: var(--warning);
+}
+.linkish {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--accent);
+  cursor: pointer;
+  font-size: inherit;
+}
+.linkish:hover {
+  text-decoration: underline;
+}
+.theme-kind {
+  color: var(--text-muted);
+  font-size: 11px;
+  margin-left: 6px;
+}
+.setting-row .input.theme-select {
+  width: 260px;
+}

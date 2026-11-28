@@ -105,13 +105,13 @@ export default function App() {
         </div>
       </div>
       <StatusBar />
-      <DialogHost />
       <LinkDialog key={useApp((s) => (s.linkDialog ? "open" : "closed"))} />
       <CodeBlockDialog key={useApp((s) => (s.codeDialog ? "c-open" : "c-closed"))} />
       <SettingsDialog />
       <ShortcutsDialog />
       <AboutDialog />
       <RecoveryDialog />
+      <DialogHost />
       <Toasts />
       <Tooltip />
       {drop && <div className="drop-overlay">Upuść pliki lub foldery, aby je otworzyć</div>}

@@ -1,6 +1,6 @@
 # Dokumentacja techniczna
 
-Markdown editor by Paweł Kowalczuk 1.0.1 — Tauri 2 + React 19 + TypeScript + CodeMirror 6 + remark.
+Markdown editor by Paweł Kowalczuk 1.0.2 — Tauri 2 + React 19 + TypeScript + CodeMirror 6 + remark.
 Dokument opisuje architekturę na tyle, by kolejny programista lub agent mógł rozwijać projekt bez ponownej analizy całości.
 
 ## 1. Architektura
@@ -77,7 +77,8 @@ src/
   sync/selectionMap.ts       – mapowanie zaznaczeń
   sync/scrollSync.ts         – synchronizacja przewijania
   settings/themes.ts         – tokeny kolorów obu motywów
-  settings/settings.ts       – schemat, walidacja, zastosowanie ustawień
+  settings/settings.ts       – schemat, walidacja, zastosowanie ustawień, lista motywów
+  settings/themeEditor.ts    – edycja kolorów: szkic, zapis, zapis jako nowy, zmiana nazwy, usuwanie, pytanie o niezapisane zmiany
   ui/                        – komponenty
   styles/                    – app.css, preview.css (tylko zmienne CSS)
 src-tauri/                   – backend Rust, konfiguracja, ikony, uprawnienia (capabilities/)
@@ -197,9 +198,17 @@ Ograniczenie: mechanizm minimalizuje, ale nie eliminuje całkowicie wyścigów z
 | Tryb instalacji „currentUser” | instalacja bez uprawnień administratora |
 | Okno tworzone w `setup()` | możliwość podpięcia `on_navigation` i pokazania okna dopiero po pierwszym renderze (brak białego błysku, bez sztucznego ekranu startowego) |
 
-## 13. Rozszerzanie — wskazówki
+## 13. Motywy (od 1.0.2)
+
+- `settings.theme` to identyfikator motywu: wbudowany (`deepDark`, `dark`) albo własny (`c_…`). Wbudowane motywy mają paletę domyślną (`DEFAULT_PALETTES`) i zapisane zmiany w `themeOverrides` (tylko różnice – „Przywróć domyślne kolory” czyści je). Motywy własne (`customThemes`: `id`, `name`, `base`, pełna `palette`) są walidowane przy wczytaniu (unikalne nazwy, poprawne HEX, braki uzupełniane z motywu bazowego). Ustawienia 1.0.0/1.0.1 pozostają zgodne.
+- Edycja kolorów nie zapisuje ustawień: zmiany trafiają do szkicu `themeDraft` w stanie aplikacji (`settings/themeEditor.ts`), który jest stosowany do zmiennych CSS na żywo, jeśli dotyczy aktywnego motywu. „Zapisz zmiany” zapisuje szkic w motywie, „Odrzuć zmiany” go usuwa, „Zapisz jako nowy motyw” tworzy motyw własny ze szkicu i porzuca szkic źródła (źródło bez zmian; nowy motyw staje się aktywny, jeśli źródło było aktywne).
+- `resolveUnsavedTheme()` pyta „Zapisz / Odrzuć / Anuluj”, gdy szkic różni się od zapisanej palety; używają go: zamykanie ustawień (przycisk, Esc), `switchTheme()` (ustawienia, menu Widok → Motyw, komendy) i zmiana edytowanego motywu na stronie Kolory.
+- Pozostałe ustawienia (czcionki, układ, edytor) zapisują się jak dotąd automatycznie.
+
+## 14. Rozszerzanie — wskazówki
 
 - Nowa komenda: dodaj wpis w `app/commands.ts` (etykieta, skrót, `run`) — automatycznie trafia do skrótów; dodaj do menu (`ui/MenuBar.tsx`) lub paska (`ui/Toolbar.tsx`).
 - Nowy typ węzła mdast w podglądzie: `renderNode` w `markdown/render.ts`; każdy widoczny tekst dodawaj przez `addSeg` z mapą z `alignValue`, a elementy blokowe przez `anchor()`.
-- Nowy kolor: pole w `Palette` + wartości w obu motywach + wpis w `COLOR_GROUPS`; w CSS używaj `var(--nazwa-w-kebab-case)`.
+- Nowy kolor: pole w `Palette` + wartości w obu motywach + wpis w `COLOR_GROUPS`; w CSS używaj `var(--nazwa-w-kebab-case)`. Motywy własne bez tego pola dostaną wartość z motywu bazowego przy wczytaniu.
+- Wydania: każdy nowy instalator dodawaj do `release/` obok poprzednich (nie usuwaj ani nie nadpisuj starszych), zaktualizuj `release/RELEASES.md` i `release/VERSION.txt`. Pliki `.exe` w `release/` nie są śledzone przez git.
 - Nowa komenda Rust: funkcja w `lib.rs`, rejestracja w `generate_handler!`, wrapper w `src/lib/api.ts`.
