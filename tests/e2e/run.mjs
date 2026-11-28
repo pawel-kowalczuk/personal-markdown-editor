@@ -1364,6 +1364,45 @@ test("G2", "macOS", "Otwieranie z Findera (Apple Event): pierwszy plik uruchamia
   }
 });
 
+// Diagnostics of the macOS test environment: window visibility/focus, animation frames,
+// and which activation method gives the app window keyboard focus.
+test("X0", "Diagnostyka", "Diagnostyka środowiska: widoczność okna, fokus, klatki animacji, aktywacja okna", async () => {
+  if (!IS_MAC) skip("tylko macOS");
+  const dir = fixtureDir("X0");
+  writeFileSync(join(dir, "x.md"), "# X\n");
+  const { app } = await launch("X0", { dir, args: [join(dir, "x.md")] });
+  const probe = () =>
+    app.execAsync(
+      "const cb = arguments[0]; let n = 0; const t0 = performance.now();" +
+        "const tick = () => { n++; if (performance.now() - t0 < 1000) requestAnimationFrame(tick); }; requestAnimationFrame(tick);" +
+        "setTimeout(() => cb({ visibility: document.visibilityState, hasFocus: document.hasFocus(), rafPerSec: n, active: document.activeElement && (document.activeElement.className || document.activeElement.tagName), w: innerWidth, h: innerHeight, dpr: devicePixelRatio, ua: navigator.userAgent }), 1100);",
+    );
+  const out = {};
+  try {
+    out.start = await probe();
+    const pid = app.proc?.pid;
+    const tries = {
+      openBundle: () => execSync(`open -a "${process.env.MDE_APP_BUNDLE ?? ""}"`, { timeout: 10000, stdio: "pipe" }),
+      systemEventsFrontmost: () => execSync(`osascript -e 'tell application "System Events" to set frontmost of (first process whose unix id is ${pid}) to true'`, { timeout: 15000, stdio: "pipe" }),
+      appleEventActivate: () => execSync(`osascript -e 'tell application id "pl.pawelkowalczuk.markdowneditor" to activate'`, { timeout: 15000, stdio: "pipe" }),
+    };
+    for (const [name, fn] of Object.entries(tries)) {
+      let err = null;
+      try {
+        fn();
+      } catch (e) {
+        err = String(e.stderr || e.message).slice(0, 200);
+      }
+      await sleep(800);
+      out[name] = { err, ...(await probe()) };
+    }
+    console.log("\n    X0 " + JSON.stringify(out));
+    writeFileSync(join(WORK, "diagnostics-macos.json"), JSON.stringify(out, null, 2));
+  } finally {
+    await app.stop(true);
+  }
+});
+
 // Screenshots of the running app (WKWebView snapshot through WebDriver) for the report.
 test("S1", "Zrzuty", "Zrzuty ekranu działającej aplikacji: Deep Dark, Dark, ustawienia kolorów, podgląd HTML", async () => {
   const out = join(WORK, "screens", process.platform);
