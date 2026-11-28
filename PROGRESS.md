@@ -22,6 +22,11 @@ Specyfikacja: `docs/SPEC.md`. Aktualizowany po każdym istotnym etapie.
 - [x] Nowe E2E: A5 (anulowanie/Zapisz jako/nadpisanie), F3 (zasoby wyłącznie lokalne, fonty). 26/26 PASS na release i na wersji zainstalowanej.
 - [x] Emulacja skalowania 125%/150%, instalacja/deinstalacja z weryfikacją rejestru, aktualny instalator w release/.
 
+## Wersja 1.0.1
+- [x] Bezpieczny podzbiór HTML/CSS w podglądzie (`src/markdown/html.ts`, renderer), dotychczasowe zabezpieczenia zachowane i rozszerzone testy F1.
+- [x] Nowe zaznaczenie zastępuje poprzednie w obu panelach (`src/ui/PreviewPane.tsx`).
+- [x] Testy: 80 Vitest, 16 Rust, 28/28 E2E (release i aktualizacja instalacji), weryfikacja aktualizacji 1.0.0 → 1.0.1.
+
 ## Pozostałe (wymagają ingerencji w system lub ręcznej akcji)
 - Test przy fizycznie odłączonej sieci, systemowe skalowanie Windows, instalacja na systemie bez WebView2.
 

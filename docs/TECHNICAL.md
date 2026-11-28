@@ -1,6 +1,6 @@
 # Dokumentacja techniczna
 
-Markdown editor by Paweł Kowalczuk 1.0.0 — Tauri 2 + React 19 + TypeScript + CodeMirror 6 + remark.
+Markdown editor by Paweł Kowalczuk 1.0.1 — Tauri 2 + React 19 + TypeScript + CodeMirror 6 + remark.
 Dokument opisuje architekturę na tyle, by kolejny programista lub agent mógł rozwijać projekt bez ponownej analizy całości.
 
 ## 1. Architektura
@@ -73,6 +73,7 @@ src/
   markdown/render.ts         – renderer DOM z mapą źródłową i reużyciem bloków
   markdown/textmap.ts        – wyrównanie tekstu wyrenderowanego ze źródłem (znaki)
   markdown/urls.ts           – polityka URL i obrazów
+  markdown/html.ts           – tokenizer HTML, dozwolone znaczniki/atrybuty, sanityzacja CSS
   sync/selectionMap.ts       – mapowanie zaznaczeń
   sync/scrollSync.ts         – synchronizacja przewijania
   settings/themes.ts         – tokeny kolorów obu motywów
@@ -136,7 +137,7 @@ Zmienne środowiskowe (testy): `MDE_DATA_DIR` – inny katalog danych; `MDE_TEST
 3. `render.ts` tworzy DOM wyłącznie przez API DOM i rejestruje każdy węzeł tekstowy jako *segment* z tymi tablicami (offsety względne wobec bloku najwyższego poziomu). Kolorowanie kodu (hast z lowlight) dzieli tablice na kolejne węzły tekstowe, więc mapowanie przetrwa formatowanie.
 4. Edytor → podgląd (`sourceToDom`): bloki nachodzące na zaznaczenie (wyszukiwanie binarne), w segmentach wyszukiwanie binarne pierwszej i ostatniej jednostki przecinającej zakres. Wynik to zakresy DOM pokazywane przez **CSS Custom Highlight API** (`::highlight(md-sync)`) — bez zmiany natywnego zaznaczenia i fokusu. Zaznaczenie samych znaczników → brak jednostek → brak wyróżnienia.
 5. Podgląd → edytor (`domToSource`): z zakresu DOM (`selectionchange`) wyznaczany jest zakres źródłowy od początku pierwszej do końca ostatniej zaznaczonej jednostki (deterministyczny, niezależny od kierunku). Edytor pokazuje go dekoracją CodeMirror (`cm-sync-highlight`) — natywne zaznaczenie edytora i fokus podglądu pozostają nietknięte.
-6. Pętle są niemożliwe z konstrukcji: kierunek E→P nie zmienia zaznaczenia DOM, a P→E nie zmienia zaznaczenia edytora.
+6. Zastępowanie zaznaczeń (od 1.0.1): zaznaczenie w podglądzie zwija zaznaczenie edytora do początku odpowiadającego zakresu (fokus zostaje w podglądzie), a kliknięcie w podglądzie usuwa wyróżnienia w obu panelach. Każda zmiana zaznaczenia edytora, która nie pochodzi z synchronizacji (mysz, klawiatura, wyszukiwanie, komendy), usuwa dekorację pochodzącą z podglądu. Pętle są niemożliwe: E→P nie zmienia zaznaczenia DOM, a zmiana zaznaczenia edytora wykonywana przez P→E jest oznaczona i nie wraca do podglądu.
 7. Aktualność: podgląd zna rewizję dokumentu, którą wyświetla. Mapowanie (zaznaczenie, przewijanie, checkboxy) używane jest tylko, gdy rewizja podglądu = rewizja edytora; każda zmiana dokumentu czyści podświetlenia (dekoracja jest też czyszczona przy każdej transakcji zmieniającej dokument).
 8. Bloki, których źródło się nie zmieniło, są reużywane (ten sam element DOM, przesunięcie offsetu bazowego) — tanie aktualizacje i brak skoków przewijania.
 
@@ -174,7 +175,7 @@ Ograniczenie: mechanizm minimalizuje, ale nie eliminuje całkowicie wyścigów z
 
 ## 11. Zabezpieczenia
 
-- Treść dokumentu nigdy nie trafia do `innerHTML`; surowy HTML wyświetlany jest jako tekst (komentarze HTML są ukrywane), więc skrypty i atrybuty zdarzeń nie mogą się wykonać.
+- Treść dokumentu nigdy nie trafia do `innerHTML` ani do parsera HTML przeglądarki. Surowy HTML (od 1.0.1) jest tokenizowany w `markdown/html.ts` i odtwarzany przez `document.createElement` wyłącznie dla listy dozwolonych znaczników (formatowanie tekstu, bloki, listy, tabele, `details`, `a`, `img`, `font`). Atrybuty: tylko dozwolone dla danego znacznika (`title`, `style`, `align`, `dir`, `lang`, `colspan`, `rowspan`, `start`, `open`, `color`, `href`, `src`, `alt`, `width`, `height`); nigdy `on*`, `id`, `class`. `style` jest filtrowany do właściwości wizualnych (kolory, czcionka, tekst, obramowania, marginesy, wymiary, ograniczone `display`/`float`); wartości z `url()`, `image()`, `expression`, `var()`, `attr()`, ukośnikiem wstecznym lub `<>{}` są odrzucane, `position` nie jest dozwolone, więc dokument nie może nakryć interfejsu. `href`/`src` przechodzą przez tę samą politykę URL/obrazów co Markdown. Pozostałe znaczniki (`script`, `style`, `iframe`, `svg`, `math`, `object`, formularze…) są wyświetlane jako nieaktywny tekst, komentarze są ukrywane. Znaczniki inline (osobne węzły mdast) są parowane stosem, więc Markdown między `<span>` a `</span>` trafia do środka elementu; tekst wewnątrz HTML ma mapę źródłową. Ograniczenie: blok HTML na najwyższym poziomie nie obejmuje kolejnych bloków Markdown (każdy blok najwyższego poziomu jest renderowany i reużywany osobno).
 - Linki: dozwolone `http(s)`, `mailto`, kotwice i ścieżki lokalne; `javascript:`, `vbscript:`, `data:`, `file:` i inne schematy są blokowane (po usunięciu znaków sterujących). Linki nie nawigują WebView — kliknięcie otwiera adres w domyślnej przeglądarce (plugin opener, lista dozwolonych schematów w capabilities).
 - `on_navigation` w Rust dopuszcza tylko `tauri.localhost` (i serwer deweloperski w trybie debug).
 - CSP (`tauri.conf.json`): `script-src 'self'`, `object-src 'none'`, `frame-src 'none'`, `connect-src ipc:`; obrazy: self, data, `mdasset`, http(s) (zdalne tylko po kliknięciu „Załaduj”).

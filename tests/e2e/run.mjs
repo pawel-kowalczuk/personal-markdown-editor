@@ -563,6 +563,56 @@ test("C4", "Struktura", "Outline: nagłówki (w tym Setext, bez kodu), kliknięc
   }
 });
 
+test("C5", "Podgląd", "Bezpieczne znaczniki HTML i style CSS są interpretowane (przykład ze zgłoszenia), a nie pokazywane jako kod", async () => {
+  const dir = fixtureDir("C5");
+  const a = join(dir, "changelog.md");
+  const src = [
+    '# <span style="color:orange">2026.11.23</span>',
+    "",
+    '### <span style="color:orange">Zakończenie głównego etapu przebudowy</span><br><br>',
+    "",
+    '<span style="color:red">POWÓD MODYFIKACJI:</span>',
+    '<span style="color:red">Realizacja uzgodnionego zakresu prac.</span>',
+    "",
+    "**Koszyk** i <u>podkreślenie</u>, <mark>wyróżnienie</mark>, <kbd>Ctrl</kbd>+<kbd>S</kbd>",
+    "",
+    '<div align="center"><b>Środek</b></div>',
+    "",
+    "<details><summary>Szczegóły</summary>Ukryta treść</details>",
+  ].join("\n");
+  writeFileSync(a, src);
+  const { app } = await launch("C5", { dir, args: [a] });
+  try {
+    await waitRendered(app);
+    const r = await app.exec(`
+      const md = document.querySelector('.md');
+      const color = (sel) => { const e = md.querySelector(sel); return e ? getComputedStyle(e).color : null; };
+      return {
+        rawCode: md.querySelectorAll('code.raw-html').length,
+        visible: md.innerText,
+        h1: color('h1 > span'), h3: color('h3 > span'), p: color('p > span'),
+        brs: md.querySelectorAll('h3 > br').length,
+        u: !!md.querySelector('u'), mark: !!md.querySelector('mark'), kbd: md.querySelectorAll('kbd').length,
+        center: getComputedStyle(md.querySelector('.html-block > div')).textAlign,
+        details: !!md.querySelector('details > summary'),
+        outline: window.__MDE__.state().outline.map(o => o.text),
+      };`);
+    eq(r.rawCode, 0, "brak HTML pokazanego jako kod");
+    assert(!r.visible.includes("<span") && !r.visible.includes("<br>"), "znaczniki widoczne jako tekst");
+    eq([r.h1, r.h3, r.p], ["rgb(255, 165, 0)", "rgb(255, 165, 0)", "rgb(255, 0, 0)"], "kolory z CSS");
+    eq(r.brs, 2, "<br>");
+    eq([r.u, r.mark, r.kbd, r.center, r.details], [true, true, 2, "center", true], "pozostałe znaczniki");
+    eq(r.outline[0], "2026.11.23", "struktura dokumentu bez znaczników");
+    // Selection sync inside HTML-formatted text.
+    const f = src.indexOf("POWÓD");
+    await app.hook("setSelection", f, f + 5);
+    await sleep(60);
+    eq(await app.hook("previewHighlight"), ["POWÓD"], "synchronizacja zaznaczenia w tekście HTML");
+  } finally {
+    await app.stop(true);
+  }
+});
+
 // ------------------------------------------------------------------------------- D
 
 const SEL_CASES = [
@@ -658,7 +708,8 @@ test("D2", "Synchronizacja", "Zaznaczenie podgląd → edytor: dokładne zakresy
     const second = SAMPLE.indexOf("powtórka", SAMPLE.indexOf("powtórka") + 1);
     if (hl[0]?.from !== second) fails.push(`powtórzenie: from ${hl[0]?.from} ≠ ${second}`);
     const sel = await app.hook("selection");
-    if (sel.from !== 0 || sel.to !== 0) fails.push("zaznaczenie edytora zmienione");
+    if (sel.from !== sel.to) fails.push("w edytorze pozostało poprzednie zaznaczenie");
+    if (sel.hasFocus) fails.push("edytor przejął fokus");
     if ((await app.state()).docs[0].dirty) fails.push("dokument zmieniony");
     // Collapsing the preview selection clears the editor highlight.
     await app.hook("clearPreviewSelection");
@@ -712,6 +763,61 @@ test("D3", "Synchronizacja", "Zaznaczenie myszą w podglądzie i klawiaturą w e
     await waitRendered(app);
     await app.hook("setSelection", 7, 12);
     eq((await app.hook("previewHighlight")).join(""), "tekst", "po przełączeniu zakładki");
+  } finally {
+    await app.stop(true);
+  }
+});
+
+test("D5", "Synchronizacja", "Nowe zaznaczenie zastępuje poprzednie w obu panelach (edytor ⇄ podgląd), także myszą i przy kliknięciu", async () => {
+  const dir = fixtureDir("D5");
+  const a = join(dir, "s.md");
+  writeFileSync(a, SAMPLE);
+  const { app } = await launch("D5", { dir, args: [a] });
+  try {
+    await waitRendered(app);
+    const snapshot = async () => ({
+      editorSel: await app.hook("selection"),
+      editorSync: (await app.hook("editorSyncHighlight")).map((h) => h.text),
+      previewSync: await app.hook("previewHighlight"),
+      previewNative: await app.exec("const s=document.getSelection(); return s.rangeCount && document.querySelector('.md').contains(s.getRangeAt(0).commonAncestorContainer) ? s.toString() : ''"),
+    });
+    // 1. Selection in the editor.
+    const f = SAMPLE.indexOf("ważna");
+    await app.hook("setSelection", f, f + 5);
+    await sleep(80);
+    let s = await snapshot();
+    eq([s.editorSync, s.previewSync], [[], ["ważna"]], "po zaznaczeniu w edytorze");
+    // 2. New selection in the preview replaces it in both panes.
+    await app.hook("selectInPreview", "kursywą", 0);
+    await sleep(80);
+    s = await snapshot();
+    eq(s.editorSel.from === s.editorSel.to, true, "poprzednie zaznaczenie edytora usunięte");
+    eq([s.editorSync, s.previewSync, s.previewNative], [["kursywą"], [], "kursywą"], "po zaznaczeniu w podglądzie");
+    // 3. Another selection in the preview replaces the previous one.
+    await app.hook("selectInPreview", "wartość 2", 0);
+    await sleep(80);
+    s = await snapshot();
+    eq([s.editorSync, s.previewNative], [["wartość 2"], "wartość 2"], "kolejne zaznaczenie w podglądzie");
+    // 4. New selection in the editor (keyboard) replaces the preview-originated one.
+    const cm = await app.find(".cm-content");
+    await app.click(cm);
+    const z = SAMPLE.indexOf("Zwykły");
+    await app.hook("setSelection", z, z);
+    await app.keys([{ down: KEY.SHIFT }, KEY.RIGHT, KEY.RIGHT, KEY.RIGHT, KEY.RIGHT, KEY.RIGHT, KEY.RIGHT, { up: KEY.SHIFT }]);
+    await sleep(80);
+    s = await snapshot();
+    eq([s.editorSync, s.previewSync, s.previewNative], [[], ["Zwykły"], ""], "po zaznaczeniu klawiaturą w edytorze");
+    // 5. Mouse: double-click in the preview, then a plain click clears both panes.
+    const pt = await app.exec("const r=document.querySelector('.md strong').getBoundingClientRect(); return {x: Math.round(r.left+8), y: Math.round(r.top+r.height/2)}");
+    await app.pointer([{ type: "pointerMove", x: pt.x, y: pt.y, origin: "viewport" }, { type: "pointerDown", button: 0 }, { type: "pointerUp", button: 0 }, { type: "pointerDown", button: 0 }, { type: "pointerUp", button: 0 }]);
+    await sleep(120);
+    s = await snapshot();
+    eq([s.editorSync.map((t) => t.trim()), s.previewSync, s.editorSel.from === s.editorSel.to], [["ważna"], [], true], "dwuklik w podglądzie");
+    await app.pointer([{ type: "pointerMove", x: pt.x + 30, y: pt.y, origin: "viewport" }, { type: "pointerDown", button: 0 }, { type: "pointerUp", button: 0 }]);
+    await sleep(120);
+    s = await snapshot();
+    eq([s.editorSync, s.previewSync, s.editorSel.from === s.editorSel.to], [[], [], true], "kliknięcie w podglądzie czyści oba panele");
+    eq((await app.state()).docs[0].dirty, false, "dokument niezmieniony");
   } finally {
     await app.stop(true);
   }
@@ -886,6 +992,14 @@ test("F1", "Bezpieczeństwo", "Skrypty i aktywny HTML nie są wykonywane, niebez
       "![zdalny](https://example.com/tracker.png)",
       "",
       '<iframe src="https://example.com"></iframe>',
+      "",
+      '<span style="color:red" onmouseover="window.__pwned=4" id="logo" class="tab">tekst</span> <a href="javascript:window.__pwned=5">html</a> <a href="  JaVa&#83;cript:alert(1)">ukryty</a>',
+      "",
+      "<style>body { display: none }</style>",
+      "",
+      '<svg onload="window.__pwned=6"><circle r="5"/></svg> <object data="x"></object> <form action="https://example.com"><input></form>',
+      "",
+      '<div style="position:fixed; inset:0; background:url(https://example.com/x.png); color: green">nakładka</div>',
     ].join("\n"),
   );
   const { app } = await launch("F1", { dir, args: [p] });
@@ -893,8 +1007,11 @@ test("F1", "Bezpieczeństwo", "Skrypty i aktywny HTML nie są wykonywane, niebez
     await waitRendered(app);
     await sleep(500);
     eq(await app.exec("return window.__pwned === undefined"), true, "brak wykonania skryptów");
-    eq(await app.exec("return document.querySelectorAll('.md script, .md iframe, .md img[onerror]').length"), 0, "brak aktywnych elementów");
-    eq(await app.exec("return [...document.querySelectorAll('.md a')].map(a => a.dataset.kind)"), ["blocked", "blocked", "blocked", "blocked"], "blokada schematów");
+    eq(await app.exec("return document.querySelectorAll('.md script, .md iframe, .md style, .md svg, .md object, .md form, .md input:not(.task-checkbox)').length"), 0, "brak aktywnych elementów");
+    eq(await app.exec("return [...document.querySelectorAll('.md *')].filter(e => e.getAttributeNames().some(n => n.startsWith('on') || n === 'id' && !/^H[1-6]$/.test(e.tagName) || n === 'class' && e.dataset.html && e.className !== 'link-blocked')).length"), 0, "atrybuty zdarzeń / id / class z dokumentu");
+    eq(await app.exec("return getComputedStyle(document.body).display"), "block", "styl z dokumentu nie wpływa na interfejs");
+    eq(await app.exec("const d=[...document.querySelectorAll('.md div[data-html]')].find(e=>e.textContent==='nakładka'); const cs=getComputedStyle(d); return [cs.position, cs.backgroundImage, cs.color]"), ["static", "none", "rgb(0, 128, 0)"], "CSS: bez pozycjonowania i url(), kolor zachowany");
+    eq(await app.exec("return [...document.querySelectorAll('.md a')].map(a => a.dataset.kind)"), ["blocked", "blocked", "blocked", "blocked", "blocked", "blocked"], "blokada schematów");
     await app.exec("document.querySelector('.md a').click()");
     await sleep(300);
     eq(await app.exec("return window.__pwned === undefined && location.host"), "tauri.localhost", "brak nawigacji/wykonania po kliknięciu");

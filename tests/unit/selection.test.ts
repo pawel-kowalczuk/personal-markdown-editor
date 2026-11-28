@@ -142,6 +142,20 @@ describe("editor → preview", () => {
     const src = "Akapit pierwszy.\n\nAkapit drugi.";
     expect(editorToPreview(src, "pierwszy.\n\nAkapit")).toBe("pierwszy.|Akapit");
   });
+  it("text inside safe HTML elements is mapped; tags alone select nothing", () => {
+    const src = '# <span style="color:orange">2026.11.23</span>\n\nTo <span style="color:red">czerwony &amp; **gruby**</span> tekst<br>dalej';
+    expect(editorToPreview(src, "2026.11")).toBe("2026.11");
+    expect(editorToPreview(src, "czerwony &amp; **gruby**")).toBe("czerwony & |gruby");
+    expect(editorToPreview(src, '<span style="color:red">')).toBe("");
+    expect(editorToPreview(src, "<br>")).toBe("");
+    expect(previewToEditor(src, "czerwony & gruby")).toBe("czerwony &amp; **gruby");
+    expect(previewToEditor(src, "2026.11.23")).toBe("2026.11.23");
+  });
+  it("text inside block HTML is mapped", () => {
+    const src = '<div align="center">\n  <b>Środek</b> &amp; reszta\n</div>';
+    expect(editorToPreview(src, "Środek")).toBe("Środek");
+    expect(previewToEditor(src, "reszta")).toBe("reszta");
+  });
   it("repeated text maps to the right occurrence", () => {
     const src = "powtórka i powtórka\n\n**powtórka**";
     const d = render(src);

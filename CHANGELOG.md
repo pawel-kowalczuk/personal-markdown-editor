@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.1 — 2026-11-28
+
+### Zmieniono
+- Podgląd interpretuje bezpieczne znaczniki HTML i style CSS zamiast pokazywać je jako kod (np. `<span style="color:orange">`, `<br>`, `<u>`, `<mark>`, `<kbd>`, `<div align="center">`, `<details>`, tabele HTML). HTML jest budowany z listy dozwolonych znaczników, atrybutów i właściwości CSS (bez `url()`, pozycjonowania, atrybutów zdarzeń, `id`/`class`); `<script>`, `<style>`, `<iframe>`, `<svg>`, formularze itp. nadal są pokazywane jako nieaktywny tekst. Linki i obrazy w HTML podlegają tym samym zasadom co w Markdown. Tekst wewnątrz znaczników HTML uczestniczy w synchronizacji zaznaczenia.
+- Nowe zaznaczenie w edytorze lub podglądzie zastępuje poprzednie w obu panelach: zaznaczenie w podglądzie usuwa wcześniejsze zaznaczenie edytora, kliknięcie w podglądzie czyści wyróżnienia, a każde nowe zaznaczenie w edytorze (mysz, klawiatura, wyszukiwanie) usuwa wyróżnienie pochodzące z podglądu.
+
 ## 1.0.0 — 2026-11-28
 
 Pierwsze wydanie. Instalator w `release/` zawiera wszystkie poprawki z testów (m.in. ikony drzewa, widoczność zaznaczenia, warstwy menu/okien, rejestracja .md bez zmiany programu domyślnego, polskie komunikaty instalatora).

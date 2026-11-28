@@ -316,3 +316,40 @@
 .md .hljs-strong {
   font-weight: 700;
 }
+
+/* Allowed raw HTML elements (see src/markdown/html.ts) */
+.md .html-block {
+  margin: 0 0 0.95em;
+}
+.md mark {
+  background: color-mix(in srgb, var(--warning) 35%, transparent);
+  color: inherit;
+  border-radius: 2px;
+  padding: 0 0.1em;
+}
+.md kbd {
+  font-family: var(--font-editor);
+  font-size: 0.82em;
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  padding: 0.05em 0.4em;
+  background: var(--preview-code-bg);
+}
+.md details {
+  margin: 0 0 0.95em;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.4em 0.8em;
+}
+.md summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.md center {
+  display: block;
+  text-align: center;
+}
+.md abbr[title] {
+  text-decoration: underline dotted;
+}

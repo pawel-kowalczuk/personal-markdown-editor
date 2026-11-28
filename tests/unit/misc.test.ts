@@ -115,11 +115,62 @@ describe("rendering safety and features", () => {
     d.render(parseMarkdown(src).tree, src, { docDir: "C:\\d" });
     return d.root;
   };
-  it("raw HTML is inert text, comments hidden", () => {
-    const r = render('<script>alert(1)</script>\n\nA <b onclick="x()">b</b>\n\n<!-- ukryty -->');
-    expect(r.querySelector("script, b")).toBeNull();
+  it("dangerous HTML stays inert text, safe tags lose event attributes, comments hidden", () => {
+    const r = render('<script>alert(1)</script>\n\nA <b onclick="x()">b</b> <iframe src="https://x.pl"></iframe>\n\n<!-- ukryty -->');
+    expect(r.querySelector("script, iframe")).toBeNull();
     expect(r.textContent).toContain("<script>alert(1)</script>");
+    expect(r.textContent).toContain('<iframe src="https://x.pl">');
+    const b = r.querySelector("b")!;
+    expect(b.textContent).toBe("b");
+    expect(b.getAttributeNames().filter((n) => n !== "data-html")).toEqual([]);
     expect(r.textContent).not.toContain("ukryty");
+  });
+  it("safe inline HTML with CSS from the bug report is rendered, not shown as code", () => {
+    const src = '# <span style="color:orange">2026.11.23</span>\n\n### <span style="color:orange">Zakończenie etapu</span><br><br>\n\n<span style="color:red">POWÓD:</span> tekst **pogrubiony**';
+    const r = render(src);
+    const h1span = r.querySelector("h1 > span") as HTMLElement;
+    expect(h1span.textContent).toBe("2026.11.23");
+    expect(h1span.style.color).toBe("orange");
+    expect(r.querySelectorAll("h3 > br").length).toBe(2);
+    expect(r.querySelector("code.raw-html")).toBeNull();
+    expect(r.textContent).not.toContain("<span");
+    const p = r.querySelector("p")!;
+    expect((p.querySelector("span") as HTMLElement).style.color).toBe("red");
+    expect(p.querySelector("strong")?.textContent).toBe("pogrubiony");
+  });
+  it("Markdown inside an inline HTML element is nested in it", () => {
+    const r = render('Tekst <span style="color: #ff0000">czerwony **gruby**</span> dalej');
+    expect(r.querySelector("span > strong")?.textContent).toBe("gruby");
+  });
+  it("CSS is sanitized: no url(), positioning or expressions", () => {
+    const r = render('<span style="color:red; background:url(https://x.pl/t.png); position:fixed; top:0; width:expression(alert(1)); font-weight:bold">x</span>');
+    const s = (r.querySelector("span") as HTMLElement).style;
+    expect(s.color).toBe("red");
+    expect(s.fontWeight).toBe("bold");
+    expect(s.background).toBe("");
+    expect(s.position).toBe("");
+    expect(s.width).toBe("");
+  });
+  it("HTML links and images follow the URL policy", () => {
+    const r = render('<a href="javascript:alert(1)" onclick="x()">zły</a> <a href="https://example.com">dobry</a> <img src="https://example.com/a.png" onerror="x()"> <img src="obraz.png" width="40">');
+    const links = [...r.querySelectorAll("a")];
+    expect(links.map((a) => a.dataset.kind)).toEqual(["blocked", "external"]);
+    expect(links.every((a) => a.getAttribute("href") === "#" && !a.hasAttribute("onclick"))).toBe(true);
+    expect(r.querySelector(".img-placeholder")?.getAttribute("data-kind")).toBe("remote");
+    const img = r.querySelector("img") as HTMLImageElement;
+    expect(img.src).toContain("mdasset.localhost");
+    expect(img.hasAttribute("onerror")).toBe(false);
+    expect(img.style.width).toBe("40px");
+  });
+  it("block HTML (div, details, table) is rendered with sanitized attributes", () => {
+    const r = render('<div align="center" style="color: green" onmouseover="x()">\n  <b>Środek</b> &amp; reszta\n</div>\n\n<details open><summary>Więcej</summary>Treść</details>');
+    const div = r.querySelector(".html-block > div") as HTMLElement;
+    expect(div.style.textAlign).toBe("center");
+    expect(div.style.color).toBe("green");
+    expect(div.hasAttribute("onmouseover")).toBe(false);
+    expect(div.textContent?.trim()).toBe("Środek & reszta");
+    expect(r.querySelector("details")?.hasAttribute("open")).toBe(true);
+    expect(r.querySelector("summary")?.textContent).toBe("Więcej");
   });
   it("outline ignores code blocks and recognises Setext", () => {
     const o = parseMarkdown("Tytuł\n=====\n\n```\n# nie\n```\n\n## Dwa\n## Dwa").outline;

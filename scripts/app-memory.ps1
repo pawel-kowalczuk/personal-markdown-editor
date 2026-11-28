@@ -1,4 +1,4 @@
-# Prints the total working set (MB) of markdown-editor.exe and all its descendant
+﻿# Prints the total working set (MB) of markdown-editor.exe and all its descendant
 # processes (WebView2 browser, renderer, GPU, utility processes).
 $all = Get-CimInstance Win32_Process
 $root = ($all | Where-Object Name -eq 'markdown-editor.exe' | Select-Object -First 1).ProcessId

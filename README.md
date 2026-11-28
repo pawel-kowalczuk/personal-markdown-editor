@@ -2,13 +2,13 @@
 
 Lokalny, szybki edytor plików Markdown dla Windows 10/11 (x64) z podglądem na żywo i dwukierunkową synchronizacją zaznaczenia oraz przewijania. Działa bez internetu, kont i subskrypcji. Pracuje bezpośrednio na plikach `.md` na dysku — nie ma własnego formatu ani bazy danych.
 
-Wersja: **1.0.0** · Instalator: [`release/`](release/) · Dokumentacja techniczna: [`docs/TECHNICAL.md`](docs/TECHNICAL.md) · Testy: [`docs/TESTING.md`](docs/TESTING.md)
+Wersja: **1.0.1** · Instalator: [`release/`](release/) · Dokumentacja techniczna: [`docs/TECHNICAL.md`](docs/TECHNICAL.md) · Testy: [`docs/TESTING.md`](docs/TESTING.md)
 
 ## Funkcje
 
 - **Edytor źródłowy** (CodeMirror 6): kolorowanie składni Markdown i bloków kodu, wyszukiwanie i zamiana, cofanie/ponawianie, zawijanie i numery wierszy (przełączane), kontynuacja list Enterem (Enter w pustym elemencie kończy listę), wcięcia Tab/Shift+Tab, konfigurowalna czcionka, rozmiar i wysokość wiersza.
 - **Pasek formatowania**: pogrubienie, kursywa, przekreślenie, H1–H6, listy punktowane/numerowane/checklisty, cytat, kod w tekście, blok kodu (z opcjonalnym językiem), link (okno z tekstem i adresem), linia pozioma. Działa na zaznaczeniu (także wielowierszowym) lub w miejscu kursora, ponowne użycie usuwa formatowanie, wszystko w historii cofania.
-- **Podgląd na żywo** (CommonMark + GFM): nagłówki, listy (zagnieżdżone, checklisty), cytaty, linki, tabele, kod z kolorowaniem, obrazy lokalne, przypisy, front matter YAML. Zdalne obrazy ładowane dopiero po kliknięciu „Załaduj”. Linki zewnętrzne otwierają się w domyślnej przeglądarce.
+- **Podgląd na żywo** (CommonMark + GFM): nagłówki, listy (zagnieżdżone, checklisty), cytaty, linki, tabele, kod z kolorowaniem, obrazy lokalne, przypisy, front matter YAML oraz bezpieczny podzbiór HTML/CSS (np. kolory `<span style="color:…">`, `<br>`, `<u>`, `<mark>`, `<kbd>`, `<details>`, wyrównanie `<div align>`). Zdalne obrazy ładowane dopiero po kliknięciu „Załaduj”. Linki zewnętrzne otwierają się w domyślnej przeglądarce.
 - **Dwukierunkowa synchronizacja**: zaznaczenie tekstu w edytorze wyróżnia ten sam tekst w podglądzie i odwrotnie (z dokładnością do znaków, także w tabelach, kodzie, linkach, z emoji, encjami i znakami ucieczki); przewijanie dopasowane do rzeczywistych wysokości bloków. Obie synchronizacje można wyłączyć niezależnie.
 - **Interaktywne checklisty**: kliknięcie pola w podglądzie zmienia `[ ]`/`[x]` w źródle (z cofaniem; bez automatycznego zapisu).
 - **Struktura dokumentu**: hierarchia nagłówków (także Setext), zwijanie sekcji, wyróżnienie bieżącej sekcji, kliknięcie przenosi edytor i podgląd.
@@ -22,7 +22,7 @@ Wersja: **1.0.0** · Instalator: [`release/`](release/) · Dokumentacja technicz
 
 ## Instalacja
 
-1. Uruchom `release/Markdown editor by Paweł Kowalczuk_1.0.0_x64-setup.exe`.
+1. Uruchom `release/Markdown editor by Paweł Kowalczuk_1.0.1_x64-setup.exe`. Aktualizacja wcześniejszej wersji: uruchom nowy instalator na istniejącej instalacji – ustawienia, sesja, kopie robocze i skojarzenia plików zostają zachowane.
 2. Instalator nie wymaga uprawnień administratora (instalacja dla bieżącego użytkownika w `%LOCALAPPDATA%\Programs`).
 3. Jeśli w systemie brakuje Microsoft Edge WebView2 (Windows 11 i aktualny Windows 10 mają go wbudowanego), instalator pobierze go z serwerów Microsoft — tylko w tym przypadku potrzebny jest internet.
 4. Na ostatniej stronie instalatora można zaznaczyć utworzenie skrótu na pulpicie.
@@ -45,7 +45,7 @@ Alternatywnie: *Ustawienia → Aplikacje → Aplikacje domyślne → Wybierz dom
 - **Plik → Otwórz folder…** (Ctrl+Shift+O) pokazuje drzewo plików w lewym panelu; pliki otwierają się kliknięciem. Prawy przycisk w drzewie: nowy plik/folder, zmiana nazwy (F2), usuwanie do Kosza (Delete), kopiowanie ścieżki, Eksplorator.
 - Pliki i foldery można też przeciągnąć z Eksploratora do okna.
 - Panele zmieniają szerokość przez przeciąganie separatorów. Panel boczny, strukturę dokumentu, edytor i podgląd można ukrywać (menu **Widok**, przyciski na pasku stanu po prawej, Ctrl+\\, Ctrl+Alt+1/2/3). Edytora i podglądu nie da się ukryć jednocześnie.
-- Zaznacz tekst w edytorze lub podglądzie — odpowiadający fragment wyróżni się w drugim panelu.
+- Zaznacz tekst w edytorze lub podglądzie — odpowiadający fragment wyróżni się w drugim panelu. Nowe zaznaczenie zastępuje poprzednie w obu panelach; kliknięcie w podglądzie usuwa wyróżnienia.
 - Konflikty zmian zewnętrznych pokazuje pasek nad edytorem; zamknięcie paska nie jest zgodą na nadpisanie pliku.
 - **Ustawienia** (Ctrl+,): motyw, kolory (kliknij próbkę lub wpisz HEX), czcionki, rozmiary, wysokość wiersza, zawijanie, numery wierszy, synchronizacje, przywracanie sesji.
 
@@ -79,7 +79,7 @@ Alternatywnie: *Ustawienia → Aplikacje → Aplikacje domyślne → Wybierz dom
 - Instalator nie jest podpisany cyfrowo (ostrzeżenie SmartScreen przy pierwszym uruchomieniu instalatora).
 - Zapis obsługuje kodowania UTF-8 i UTF-8 z BOM. Pliki UTF-16 oraz pliki nie-UTF-8 (otwierane bezstratnie jako Windows-1250) można edytować, ale zapis wymaga zgody na konwersję do UTF-8.
 - Mieszane zakończenia wierszy w jednym pliku są ujednolicane przy zapisie (aplikacja informuje o tym po otwarciu).
-- Surowy HTML w dokumentach jest wyświetlany jako tekst (ze względów bezpieczeństwa), komentarze HTML są ukrywane.
+- HTML w dokumentach jest renderowany tylko w bezpiecznym zakresie (lista dozwolonych znaczników, atrybutów i właściwości CSS); skrypty, style globalne, ramki, SVG i formularze są pokazywane jako tekst, komentarze HTML są ukrywane. Blok HTML na najwyższym poziomie dokumentu nie obejmuje następujących po nim bloków Markdown (np. `<div align="center">`, pusta linia, nagłówek Markdown – nagłówek nie zostanie wyśrodkowany).
 - Synchronizacja przewijania dla bardzo długich, zawijanych wierszy opiera się na szacowanych przez CodeMirror wysokościach wierszy poza widokiem — możliwe niewielkie odchylenia.
 - Wykrywanie zmian zewnętrznych minimalizuje, lecz nie eliminuje całkowicie wyścigów z innymi programami zapisującymi plik w tej samej chwili co aplikacja.
 - Poza zakresem wersji 1.0: tryb jasny, eksport (PDF/DOCX), edytor tabel, wstawianie obrazów, integracje zewnętrzne.

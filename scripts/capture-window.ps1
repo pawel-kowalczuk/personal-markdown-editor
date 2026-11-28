@@ -1,4 +1,4 @@
-# Captures the app window (even when covered by other windows) to a PNG.
+﻿# Captures the app window (even when covered by other windows) to a PNG.
 # Usage: powershell -File scripts/capture-window.ps1 -ProcessId <pid> -Out <file.png>
 param([int]$ProcessId, [string]$Out)
 Add-Type -AssemblyName System.Drawing

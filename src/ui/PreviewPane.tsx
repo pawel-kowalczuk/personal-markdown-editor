@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { EditorView } from "@codemirror/view";
+import { EditorSelection } from "@codemirror/state";
 import { openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { PreviewDoc, checkboxRecord } from "../markdown/render";
@@ -177,10 +178,13 @@ export function PreviewPane({ style }: { style: React.CSSProperties }) {
       }
       requestFor(id, true);
     });
+    // True while this pane itself changes the editor selection (preview → editor sync).
+    let fromPreview = false;
     const offSel = onSelectionChange(() => {
       const v = getView();
-      // A new editor selection replaces a highlight that came from the preview.
-      if (v && v.hasFocus) v.dispatch({ effects: setSyncHighlight.of(null) });
+      // Any new editor selection (mouse, keyboard, search, commands) replaces the
+      // highlight that came from an earlier preview selection.
+      if (v && !fromPreview && v.state.field(syncHighlightField).size) v.dispatch({ effects: setSyncHighlight.of(null) });
       syncEditorSelectionToPreview();
     });
 
@@ -195,22 +199,26 @@ export function PreviewPane({ style }: { style: React.CSSProperties }) {
       }
       const r = sel.getRangeAt(0);
       if (!md.contains(r.commonAncestorContainer)) return;
-      if (!getApp().settings.sync.selection || !mappingCurrent()) return;
+      // A new selection (or click) in the preview replaces the previous selection in both
+      // panes: the editor's own selection is collapsed and old highlights are removed.
+      if (!getApp().settings.sync.selection) return;
       clearPreviewHighlight();
-      if (r.collapsed) {
-        v.dispatch({ effects: setSyncHighlight.of(null) });
-        return;
+      const src = mappingCurrent() && !r.collapsed ? domToSource(pdoc, r) : null;
+      const main = v.state.selection.main;
+      const effects = [setSyncHighlight.of(src)];
+      if (src && !v.visibleRanges.some((x) => src.from >= x.from && src.from <= x.to)) effects.push(EditorView.scrollIntoView(src.from, { y: "center" }) as any);
+      const collapseTo = src ? src.from : main.head;
+      const needSel = !main.empty || (src !== null && main.head !== collapseTo);
+      if (!needSel && !src && !v.state.field(syncHighlightField).size) return;
+      // A focused editor would write its (collapsed) selection into the DOM and erase the
+      // preview selection: the preview is the active pane now, so it takes the focus.
+      if (v.hasFocus) scroller.focus({ preventScroll: true });
+      fromPreview = true;
+      try {
+        v.dispatch({ ...(needSel ? { selection: EditorSelection.cursor(collapseTo) } : {}), effects });
+      } finally {
+        fromPreview = false;
       }
-      const src = domToSource(pdoc, r);
-      if (!src) {
-        v.dispatch({ effects: setSyncHighlight.of(null) });
-        return;
-      }
-      const vis = v.visibleRanges;
-      const inView = vis.some((x) => src.from >= x.from && src.from <= x.to);
-      v.dispatch({
-        effects: inView ? [setSyncHighlight.of(src)] : [setSyncHighlight.of(src), EditorView.scrollIntoView(src.from, { y: "center" })],
-      });
     };
     document.addEventListener("selectionchange", onSelChange);
 

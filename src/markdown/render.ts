@@ -1,7 +1,8 @@
 // mdast → DOM renderer for the preview.
 //
 // * Built with DOM APIs only (never innerHTML), so document content can't inject markup
-//   or scripts. Raw HTML from documents is shown as inert text; comments are hidden.
+//   or scripts. Raw HTML is rebuilt from an allowlist of harmless tags/attributes/CSS
+//   (see html.ts); other tags are shown as inert text; comments are hidden.
 // * Every DOM Text node that shows document text is registered as a segment with a
 //   per-UTF-16-unit source span map (see textmap.ts). Offsets are stored relative to
 //   the top-level block, so blocks whose source did not change are reused as-is on the
@@ -12,6 +13,7 @@ import type { Root, Nodes, RootContent, Definition, FootnoteDefinition, ListItem
 import type { Root as HastRoot, ElementContent } from "hast";
 import { alignValue, alignInlineCode, codeContentStart, type SpanMap } from "./textmap";
 import { classifyUrl, resolveImage, type ImageContext } from "./urls";
+import { ALIGN_RE, ALLOWED_TAGS, VOID_TAGS, decodeEntities, sanitizeStyle, tokenizeHtml } from "./html";
 
 export interface Seg {
   node: Text;
@@ -102,7 +104,135 @@ function anchor(ctx: Ctx, e: HTMLElement, n: Nodes): void {
 }
 
 function children(ctx: Ctx, n: Nodes, parent: Node): void {
-  if ("children" in n) for (const c of n.children) renderNode(ctx, c as Nodes, parent);
+  if ("children" in n) renderSeq(ctx, n.children as Nodes[], parent);
+}
+
+interface OpenEl {
+  el: Node;
+  name: string;
+}
+
+/**
+ * Renders sibling nodes. Inline HTML in mdast is split into separate nodes
+ * (`<span …>`, text, `</span>`), so open/close tags are matched with a stack across
+ * siblings; Markdown nodes between them are rendered into the open element.
+ */
+function renderSeq(ctx: Ctx, nodes: Nodes[], parent: Node): void {
+  if (!nodes.some((n) => n.type === "html")) {
+    for (const c of nodes) renderNode(ctx, c, parent);
+    return;
+  }
+  const stack: OpenEl[] = [{ el: parent, name: "" }];
+  for (const c of nodes) {
+    if (c.type === "html") applyHtml(ctx, c, stack);
+    else renderNode(ctx, c, stack[stack.length - 1].el);
+  }
+}
+
+function subMap(map: SpanMap, a: number, b: number): SpanMap {
+  return { starts: map.starts.slice(a, b), ends: map.ends.slice(a, b) };
+}
+
+/** Processes one html node: allowed tags become elements, text keeps its source mapping. */
+function applyHtml(ctx: Ctx, n: Html, stack: OpenEl[]): void {
+  const v = n.value;
+  const raw = alignValue(v, ctx.src, startOf(n), endOf(n), true);
+  for (const t of tokenizeHtml(v)) {
+    const cur = stack[stack.length - 1].el;
+    if (t.kind === "comment") continue;
+    if (t.kind === "text") {
+      const text = decodeEntities(v.slice(t.start, t.end));
+      if (!text) continue;
+      addSeg(ctx, cur, text, alignValue(text, ctx.src, raw.starts[t.start], raw.ends[t.end - 1]));
+      continue;
+    }
+    if (!ALLOWED_TAGS.has(t.name)) {
+      // Not allowed (script, style, iframe, form, …): shown as inert text.
+      const code = el("code", "raw-html");
+      code.title = "Niedozwolony znacznik HTML (wyświetlany jako tekst)";
+      addSeg(ctx, code, v.slice(t.start, t.end), subMap(raw, t.start, t.end));
+      cur.appendChild(code);
+      continue;
+    }
+    if (t.kind === "close") {
+      for (let i = stack.length - 1; i > 0; i--) {
+        if (stack[i].name === t.name) {
+          stack.length = i;
+          break;
+        }
+      }
+      continue;
+    }
+    const e = safeElement(ctx, t.name, t.attrs);
+    cur.appendChild(e);
+    if (!VOID_TAGS.has(t.name) && !t.selfClose && e.nodeName.toLowerCase() === t.name) stack.push({ el: e, name: t.name });
+  }
+}
+
+/** Creates an allowlisted element with sanitized attributes. */
+function safeElement(ctx: Ctx, name: string, attrs: [string, string][]): HTMLElement {
+  const allowed = ALLOWED_TAGS.get(name) ?? [];
+  const get = (a: string) => attrs.find(([k]) => k === a)?.[1];
+  if (name === "img") {
+    const holder = document.createElement("span");
+    renderImageUrl(ctx, holder, get("src") ?? "", get("alt") ?? "", get("title"));
+    const img = holder.firstElementChild as HTMLElement;
+    for (const dim of ["width", "height"]) {
+      const val = get(dim);
+      if (img instanceof HTMLImageElement && val && /^\d{1,4}%?$/.test(val)) img.style.setProperty(dim, /%$/.test(val) ? val : `${val}px`);
+    }
+    applyStyle(img, get("style"));
+    return img;
+  }
+  const e = document.createElement(name);
+  e.dataset.html = "1";
+  for (const [k, val] of attrs) {
+    if (!allowed.includes(k)) continue;
+    switch (k) {
+      case "title":
+        e.title = val;
+        break;
+      case "style":
+        applyStyle(e, val);
+        break;
+      case "align":
+        if (ALIGN_RE.test(val)) e.style.textAlign = val.toLowerCase();
+        break;
+      case "dir":
+        if (/^(ltr|rtl|auto)$/i.test(val)) e.dir = val.toLowerCase();
+        break;
+      case "lang":
+        if (/^[a-zA-Z-]{1,20}$/.test(val)) e.lang = val;
+        break;
+      case "colspan":
+      case "rowspan":
+      case "start":
+        if (/^\d{1,4}$/.test(val)) e.setAttribute(k, val);
+        break;
+      case "reversed":
+      case "open":
+        e.setAttribute(k, "");
+        break;
+      case "color":
+        applyStyle(e, `color: ${val}`);
+        break;
+      case "href": {
+        const kind = classifyUrl(val);
+        e.setAttribute("href", "#");
+        e.dataset.href = val;
+        e.dataset.kind = kind;
+        if (kind === "blocked") e.className = "link-blocked";
+        if (!e.title) e.title = kind === "blocked" ? `Zablokowany adres: ${val}` : val;
+        break;
+      }
+    }
+  }
+  return e;
+}
+
+function applyStyle(e: HTMLElement | null, style: string | undefined): void {
+  if (!e || !style) return;
+  for (const [p, val] of sanitizeStyle(style)) e.style.setProperty(p, val);
 }
 
 function renderLinkLike(ctx: Ctx, parent: Node, n: Link | LinkReference): void {
@@ -128,7 +258,7 @@ function renderLinkLike(ctx: Ctx, parent: Node, n: Link | LinkReference): void {
 
 function renderImage(ctx: Ctx, parent: Node, n: Image | ImageReference): void {
   let url = "";
-  let alt = n.alt ?? "";
+  const alt = n.alt ?? "";
   let title: string | null | undefined;
   if (n.type === "image") {
     url = n.url;
@@ -138,6 +268,10 @@ function renderImage(ctx: Ctx, parent: Node, n: Image | ImageReference): void {
     url = d?.url ?? "";
     title = d?.title;
   }
+  renderImageUrl(ctx, parent, url, alt, title);
+}
+
+function renderImageUrl(ctx: Ctx, parent: Node, url: string, alt: string, title: string | null | undefined): void {
   const r = resolveImage(url, ctx.opts);
   if (r.kind === "ok") {
     const img = el("img");
@@ -291,16 +425,15 @@ function renderTable(ctx: Ctx, parent: Node, n: Table): void {
   parent.appendChild(wrap);
 }
 
-function renderHtml(ctx: Ctx, parent: Node, n: Html, block: boolean): void {
-  const v = n.value;
-  if (/^\s*<!--[\s\S]*-->\s*$/.test(v)) return; // comments are not shown
-  const s = startOf(n);
-  const map = alignValue(v, ctx.src, s, endOf(n), true);
-  const e = block ? el("pre", "raw-html") : el("code", "raw-html");
-  e.title = "Surowy HTML (wyświetlany jako tekst)";
-  addSeg(ctx, e, v, map);
-  if (block) anchor(ctx, e, n);
-  parent.appendChild(e);
+/** Block-level HTML: rendered (sanitized) into its own wrapper element. */
+function renderHtml(ctx: Ctx, parent: Node, n: Html): void {
+  if (/^\s*<!--[\s\S]*-->\s*$/.test(n.value)) return; // comments are not shown
+  const wrap = el("div", "html-block");
+  applyHtml(ctx, n, [{ el: wrap, name: "" }]);
+  const visible = (wrap.textContent ?? "").trim() || wrap.querySelector("img, hr, br, .img-placeholder");
+  if (!visible) return;
+  anchor(ctx, wrap, n);
+  parent.appendChild(wrap);
 }
 
 function renderNode(ctx: Ctx, n: Nodes, parent: Node): void {
@@ -349,7 +482,7 @@ function renderNode(ctx: Ctx, n: Nodes, parent: Node): void {
       renderCode(ctx, parent, n);
       return;
     case "html":
-      renderHtml(ctx, parent, n, parent.nodeName === "DIV" || parent.nodeName === "BLOCKQUOTE" || parent.nodeName === "LI");
+      renderHtml(ctx, parent, n);
       return;
     case "table":
       renderTable(ctx, parent, n);

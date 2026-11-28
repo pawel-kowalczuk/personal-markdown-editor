@@ -1,16 +1,18 @@
 # Testy i wyniki
 
-Środowisko: Windows 10 Home 19045, i7-6700K (4C/8T), 32 GB RAM, WebView2 158.0.4370.45, skalowanie 100%. Data: 2026-11-28.
+Środowisko: Windows 10 Home 19045, i7-6700K (4C/8T), 32 GB RAM, WebView2 158.0.4370.45, skalowanie 100%. Data: 2026-11-28. Wersja: **1.0.1**.
 
 ## Uruchamianie
 
 ```powershell
-npm test                      # Vitest (73 testy: mapowanie zaznaczeń, komendy, ustawienia, URL, render)
+npm test                      # Vitest (80 testów: mapowanie zaznaczeń, komendy, ustawienia, URL, render)
 npm run test:rust             # cargo test (16 testów: zapis, kodowania, konflikty, blokady, junction, mdasset)
 npm run testdata              # dane wydajnościowe w test-data/generated
-node tests/e2e/run.mjs        # 26 scenariuszy WebDriver na prawdziwej aplikacji (MDE_EXE = inny exe)
+node tests/e2e/run.mjs        # 28 scenariuszy WebDriver na prawdziwej aplikacji (MDE_EXE = inny exe)
 node tests/e2e/perf.mjs       # pomiary wydajności
 node tests/e2e/screens.mjs    # zrzuty do kontroli wizualnej
+node tests/e2e/upgrade-check.mjs <exe> <kopia-danych>   # wczytanie ustawień/sesji poprzedniej wersji
+powershell -File scripts/upgrade-snapshot.ps1 -Out <plik.json>   # stan instalacji/danych/rejestru przed i po aktualizacji
 ```
 E2E wymaga `tauri-driver` (`cargo install tauri-driver`) i `msedgedriver.exe` w wersji WebView2 w `tests/e2e/.work/driver/`. Wszystkie testy plikowe działają na fiksturach w `tests/e2e/.work` z osobnym katalogiem danych (`MDE_DATA_DIR`).
 
@@ -18,10 +20,11 @@ E2E wymaga `tauri-driver` (`cargo install tauri-driver`) i `msedgedriver.exe` w 
 
 | Zestaw | Wynik |
 |---|---|
-| Vitest (jednostkowe/integracyjne, jsdom) | **73/73 PASS** |
+| Vitest (jednostkowe/integracyjne, jsdom) | **80/80 PASS** |
 | cargo test | **16/16 PASS** |
-| E2E na buildzie release (`target/release`) | **26/26 PASS** |
-| E2E na aplikacji zainstalowanej instalatorem z `release/` | **26/26 PASS** |
+| E2E na buildzie release 1.0.1 (`target/release`) | **28/28 PASS** |
+| E2E na aplikacji zaktualizowanej z 1.0.0 do 1.0.1 instalatorem z `release/` | **28/28 PASS** |
+| Aktualizacja 1.0.0 → 1.0.1 na rzeczywistej instalacji (stan przed/po + wczytanie kopii danych) | **PASS** (szczegóły niżej) |
 
 ## Powiązanie wymagań z testami
 
@@ -43,16 +46,19 @@ E2E wymaga `tauri-driver` (`cargo install tauri-driver`) i `msedgedriver.exe` w 
 | C: render CommonMark/GFM, aktualizacja, przełączanie dokumentów | E2E C2, Vitest rendering | PASS |
 | C: checklisty (właściwy element, zagnieżdżenie, cofanie, brak zapisu) | E2E C3, Vitest task toggling | PASS |
 | C: struktura dokumentu (Setext, kod, nawigacja, bieżąca sekcja) | E2E C4, Vitest outline | PASS |
+| C (1.0.1): bezpieczne znaczniki HTML i style CSS interpretowane zamiast pokazywane jako kod (przykład ze zgłoszenia), Markdown wewnątrz `<span>`, bloki `<div>`/`<details>`, tekst HTML w synchronizacji zaznaczenia | E2E C5, Vitest (7 nowych testów HTML/CSS/mapowania) | PASS |
 | D: zaznaczenie edytor→podgląd (15 przypadków, powtórzenia, kierunek odwrotny, fokus) | E2E D1, Vitest selection (27) | PASS |
 | D: zaznaczenie podgląd→edytor (12 przypadków × 2 kierunki) | E2E D2 | PASS |
 | D: mysz, klawiatura, brak pętli, po edycji, po przełączeniu | E2E D3 | PASS |
 | D: przewijanie w obu kierunkach, stabilność, wyłączenie | E2E D4 | PASS |
+| D (1.0.1): nowe zaznaczenie zastępuje poprzednie w obu panelach (edytor→podgląd, podgląd→edytor, kolejne zaznaczenia w podglądzie, klawiatura, dwuklik myszą, kliknięcie czyści) | E2E D5, D2 (brak pozostałego zaznaczenia edytora, fokus w podglądzie) | PASS |
 | E: motywy, nadpisania per motyw, walidacja HEX, przywracanie, panele, trwałość | E2E E1 | PASS |
 | E: przywracanie sesji | E2E E2 | PASS |
 | E: skróty i kontekst pól tekstowych | E2E E3 | PASS |
 | E: kontrola wizualna | zrzuty `tests/e2e/screens.mjs`; poprawiono 4 usterki | PASS (ręcznie) |
 | E: skalowanie 125% / 150% | emulacja WebView2 `--force-device-scale-factor=1.25/1.5` + zrzuty okna (`tests/e2e/.work/screens/scale-*.png`): układ, pasek narzędzi, zakładki i pasek stanu poprawne. Zmiana systemowego skalowania Windows nie była wykonywana (ingerencja w ustawienia użytkownika) | PASS (emulacja) |
 | F: skrypty, aktywny HTML, schematy URL, brak żądań sieciowych, brak API Tauri | E2E F1, Vitest url policy | PASS |
+| F (1.0.1): po włączeniu HTML – brak `on*`/`id`/`class` z dokumentu, `javascript:` w `<a href>` (także z encjami) zablokowany, `<style>`/`<svg>`/`<object>`/formularze jako tekst, CSS bez `position`/`url()`, styl dokumentu nie wpływa na interfejs | E2E F1 (rozszerzony), Vitest „CSS is sanitized”, „HTML links and images follow the URL policy” | PASS |
 | F: obrazy lokalne poza obszarem, ../, junction | E2E F2, Rust asset_resolution_* | PASS |
 | F: brak zasobów z CDN, lokalne fonty | E2E F3 – wszystkie zasoby z tauri.localhost/ipc/mdasset, Inter i JetBrains Mono załadowane z aplikacji; backend nie zawiera klienta HTTP | PASS |
 | F: działanie przy fizycznie odłączonej sieci | wymagałoby wyłączenia karty sieciowej (uprawnienia administratora, ingerencja w system) | NOT RUN |
@@ -87,3 +93,20 @@ Metoda: pomiary w działającej aplikacji przez WebDriver (`performance.now()`),
 - Natywne okna Windows (Otwórz/Zapisz jako) nie są dostępne dla WebDriver; w trybie testowym (`MDE_TEST=1`) ich odpowiedź jest podstawiana, a reszta ścieżki zapisu działa bez zmian.
 - Instalator w trybie cichym (`/S`) tworzy też skrót na pulpicie; w trybie graficznym jest to pole wyboru na ostatniej stronie.
 - Tauri wpisuje do instalowanego pliku exe znacznik typu paczki, dlatego jego skrót SHA różni się od `target/release` (rozmiar i wersja identyczne).
+
+## Aktualizacja 1.0.0 → 1.0.1 (rzeczywista instalacja użytkownika)
+
+Procedura: zrzut stanu (`scripts/upgrade-snapshot.ps1`) przed i po cichej instalacji `setup.exe /S` wersji 1.0.1 na istniejącej instalacji 1.0.0 (aplikacja zamknięta). Dane użytkownika nie były modyfikowane przez test – funkcjonalne sprawdzenie wczytania ustawień i sesji wykonano na ich kopii (`tests/e2e/upgrade-check.mjs`).
+
+| Element | Przed | Po | Wynik |
+|---|---|---|---|
+| Wersja pliku exe / wpis deinstalacji | 1.0.0 / 1 wpis | 1.0.1 / 1 wpis | PASS |
+| `settings.json`, `session.json` (SHA-256), kopie robocze | — | identyczne | PASS |
+| Stan okna (`.window-state.json`) | — | identyczny | PASS |
+| `.md`: wartość domyślna HKCU, UserChoice (Markdown Monster) | — | bez zmian | PASS |
+| `OpenWithProgids` (.md, .markdown), ProgID i komenda otwierania, wpis `Applications` | — | identyczne | PASS |
+| Skrót w menu Start | jest | jest | PASS |
+| Skrót na pulpicie | brak | tryb cichy NSIS zawsze go tworzy → usunięty po teście (w trybie graficznym jest to pole wyboru) | uwaga |
+| 1.0.1 wczytuje ustawienia 1.0.0 (motyw, własne kolory, czcionki, układ, synchronizacje, ostatnie pliki) | — | zgodne | PASS |
+| 1.0.1 przywraca sesję 1.0.0 (3/3 zakładki, aktywna zakładka, brak zmian w dokumentach) | — | zgodne | PASS |
+| Czas instalacji aktualizacji | — | 1,6 s | — |
