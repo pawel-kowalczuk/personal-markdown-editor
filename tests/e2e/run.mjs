@@ -1,0 +1,948 @@
+// End-to-end tests of the real desktop application (Tauri + WebView2) through WebDriver.
+// All file operations use fixtures in tests/e2e/.work — never user documents.
+//
+// Usage: node tests/e2e/run.mjs [filter]   (MDE_EXE overrides the tested executable)
+import { readFileSync, writeFileSync, mkdirSync, rmSync, existsSync, renameSync, unlinkSync, readdirSync, statSync, chmodSync } from "node:fs";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { spawn, execSync } from "node:child_process";
+import { App, KEY, WORK, sleep } from "./driver.mjs";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = join(here, "..", "..");
+const EXE = process.env.MDE_EXE ?? join(root, "src-tauri", "target", "release", "markdown-editor.exe");
+const filter = process.argv[2] ?? "";
+const results = [];
+
+function fixtureDir(name) {
+  const d = join(WORK, "fixtures", name.replace(/[^\w-]/g, "_"));
+  rmSync(d, { recursive: true, force: true });
+  mkdirSync(d, { recursive: true });
+  return d;
+}
+
+function assert(cond, msg) {
+  if (!cond) throw new Error(`Asercja: ${msg}`);
+}
+function eq(a, b, msg) {
+  if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`${msg}: oczekiwano ${JSON.stringify(b)}, otrzymano ${JSON.stringify(a)}`);
+}
+
+const tests = [];
+function test(id, area, name, fn) {
+  tests.push({ id, area, name, fn });
+}
+
+async function launch(name, opts = {}) {
+  const dir = opts.dir ?? fixtureDir(name);
+  const dataDir = opts.dataDir ?? join(dir, ".appdata");
+  const app = new App(EXE, { dataDir, args: opts.args ?? [], env: opts.env ?? {} });
+  await app.start();
+  return { app, dir, dataDir };
+}
+
+const SAMPLE = `# Tytuł dokumentu
+
+To jest **ważna informacja**. Zwykły tekst z *kursywą*, ~~przekreśleniem~~ i \`kodem\`.
+
+## Listy
+
+- jeden
+- dwa
+  - zagnieżdżony
+- [ ] zadanie
+- [ ] zadanie
+  - [x] zagnieżdżone zadanie
+
+| Kolumna A | Kolumna B |
+|---|---|
+| wartość 1 | wartość 2 |
+
+\`\`\`js
+const odpowiedz = 42; // komentarz
+\`\`\`
+
+[Etykieta linku](https://example.com/strona) oraz encja &amp; i \\*gwiazdka\\*.
+
+Zażółć 😀 gęślą jaźń.
+
+> Cytat pierwszy
+> ciąg dalszy
+
+powtórka tutaj i powtórka tam
+`;
+
+async function waitRendered(app) {
+  return app.waitFor(async () => {
+    const r = await app.hook("rendered");
+    const rev = await app.hook("revision");
+    const st = await app.state();
+    return r.docId === st.activeId && r.revision === rev ? r : false;
+  }, 8000);
+}
+
+// ------------------------------------------------------------------------------- A
+
+test("A1", "Dokumenty", "Otwarcie pliku UTF-8 z BOM i CRLF nie zmienia go; zapis zachowuje BOM/CRLF i polskie znaki", async () => {
+  const dir = fixtureDir("A1");
+  const p = join(dir, "Dokument z BOM ąę.md");
+  const bytes = Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from("# Zażółć\r\n\r\nTreść gęślą\r\n", "utf8")]);
+  writeFileSync(p, bytes);
+  const mtime = statSync(p).mtimeMs;
+  const { app } = await launch("A1", { dir, args: [p] });
+  try {
+    const st = await app.state();
+    eq(st.docs.length, 1, "liczba zakładek");
+    eq(st.docs[0].encoding, "utf8-bom", "kodowanie");
+    eq(st.docs[0].lineEnding, "crlf", "zakończenia wierszy");
+    eq(st.docs[0].dirty, false, "dirty po otwarciu");
+    await sleep(800);
+    assert(readFileSync(p).equals(bytes) && statSync(p).mtimeMs === mtime, "plik zmieniony przez samo otwarcie");
+    const text = await app.hook("text");
+    await app.hook("setSelection", text.length, text.length);
+    await app.hook("typeText", "Nowa linia ź\n");
+    assert((await app.state()).docs[0].dirty, "brak oznaczenia dirty");
+    assert(await app.hook("save"), "zapis nieudany");
+    const out = readFileSync(p);
+    assert(out.subarray(0, 3).equals(Buffer.from([0xef, 0xbb, 0xbf])), "brak BOM po zapisie");
+    eq(out.subarray(3).toString("utf8"), "# Zażółć\r\n\r\nTreść gęślą\r\nNowa linia ź\r\n", "zawartość po zapisie");
+    eq((await app.state()).docs[0].dirty, false, "dirty po zapisie");
+  } finally {
+    await app.stop();
+  }
+});
+
+test("A2", "Dokumenty", "Wiele zakładek, gwiazdka, historia cofania po przełączeniu, znikanie gwiazdki po cofnięciu", async () => {
+  const dir = fixtureDir("A2");
+  const a = join(dir, "a.md");
+  const b = join(dir, "B Plik.md");
+  writeFileSync(a, "alfa\n");
+  writeFileSync(b, "beta\n");
+  const { app } = await launch("A2", { dir, args: [a, b] });
+  try {
+    let st = await app.state();
+    eq(st.docs.map((d) => d.name), ["a.md", "B Plik.md"], "zakładki");
+    // Same file with different letter case must activate the existing tab.
+    await app.hook("openFile", join(dir, "A.MD"));
+    st = await app.state();
+    eq(st.docs.length, 2, "duplikat zakładki dla innej wielkości liter");
+    eq(st.docs.find((d) => d.id === st.activeId).name, "a.md", "aktywna zakładka");
+    await app.hook("setSelection", 4, 4);
+    await app.hook("typeText", " zmiana");
+    const tabText = async () => (await app.exec("return [...document.querySelectorAll('.tab-name')].map(e => e.textContent)"));
+    eq(await tabText(), ["a.md*", "B Plik.md"], "gwiazdka");
+    await app.hook("run", "tab.next");
+    eq(await app.hook("text"), "beta\n", "przełączenie");
+    await app.hook("run", "tab.prev");
+    eq(await app.hook("text"), "alfa zmiana\n", "zachowanie zmian");
+    await app.hook("run", "edit.undo");
+    eq(await app.hook("text"), "alfa\n", "cofanie po przełączeniu");
+    eq(await tabText(), ["a.md", "B Plik.md"], "gwiazdka znika po cofnięciu");
+    await app.hook("run", "edit.redo");
+    eq(await tabText(), ["a.md*", "B Plik.md"], "ponów");
+    // Ctrl+Tab via real keyboard
+    await app.keys([{ down: KEY.CTRL }, KEY.TAB, { up: KEY.CTRL }]);
+    st = await app.state();
+    eq(st.docs.find((d) => d.id === st.activeId).name, "B Plik.md", "Ctrl+Tab");
+  } finally {
+    await app.stop(true);
+  }
+});
+
+test("A3", "Dokumenty", "Zamykanie niezapisanego dokumentu: Anuluj / Nie zapisuj; Zapisz wszystko", async () => {
+  const dir = fixtureDir("A3");
+  const a = join(dir, "a.md");
+  const b = join(dir, "b.md");
+  writeFileSync(a, "a\n");
+  writeFileSync(b, "b\n");
+  const { app } = await launch("A3", { dir, args: [a, b] });
+  try {
+    await app.hook("typeText", "X");
+    await app.hook("run", "file.close");
+    let st = await app.waitFor(async () => {
+      const s = await app.state();
+      return s.dialogs.length ? s : false;
+    });
+    eq(st.dialogs[0].buttons, ["save", "discard", "cancel"], "przyciski");
+    await app.hook("answerDialog", "cancel");
+    await sleep(200);
+    eq((await app.state()).docs.length, 2, "Anuluj nie zamyka");
+    await app.hook("run", "file.close");
+    await app.waitFor(async () => (await app.state()).dialogs.length > 0);
+    await app.hook("answerDialog", "discard");
+    await sleep(300);
+    st = await app.state();
+    eq(st.docs.length, 1, "Nie zapisuj zamyka");
+    eq(readFileSync(b, "utf8"), "b\n", "plik niezmieniony po Nie zapisuj");
+    // Save all
+    await app.hook("typeText", "Y");
+    await app.hook("openFile", b);
+    await app.hook("typeText", "Z");
+    await app.hook("run", "file.saveAll");
+    await app.waitFor(async () => !(await app.state()).docs.some((d) => d.dirty));
+    eq(readFileSync(a, "utf8"), "Ya\n", "zapis wszystkich (a)");
+    eq(readFileSync(b, "utf8"), "Zb\n", "zapis wszystkich (b)");
+  } finally {
+    await app.stop(true);
+  }
+});
+
+test("A4", "Dokumenty", "Błąd zapisu: plik tylko do odczytu i plik zablokowany – dokument pozostaje otwarty, plik bez zmian", async () => {
+  const dir = fixtureDir("A4");
+  const ro = join(dir, "ro.md");
+  const locked = join(dir, "locked.md");
+  writeFileSync(ro, "ro\n");
+  writeFileSync(locked, "locked\n");
+  chmodSync(ro, 0o444);
+  const { app } = await launch("A4", { dir, args: [ro, locked] });
+  const holder = spawn("powershell", ["-NoProfile", "-Command", `$f=[System.IO.File]::Open('${locked}','Open','Read','Read'); Start-Sleep 25; $f.Close()`], { stdio: "ignore" });
+  try {
+    await sleep(1500);
+    // locked.md is active
+    await app.hook("typeText", "L");
+    await app.exec("window.__sr = undefined; window.__MDE__.save().then(v => window.__sr = v)");
+    const st = await app.waitFor(async () => {
+      const s = await app.state();
+      return s.dialogs.length ? s : false;
+    }, 8000);
+    assert(st && st.dialogs[0].title === "Błąd zapisu", `oczekiwano okna błędu zapisu, jest: ${JSON.stringify(st && st.dialogs)}`);
+    await app.hook("answerDialog", "cancel");
+    eq(await app.waitFor(async () => (await app.exec("return window.__sr")) === false ? "false" : false), "false", "wynik zapisu");
+    eq(readFileSync(locked, "utf8"), "locked\n", "zablokowany plik niezmieniony");
+    assert((await app.state()).docs.find((d) => d.name === "locked.md").dirty, "dokument nadal niezapisany");
+    // read-only
+    await app.hook("run", "tab.prev");
+    await app.hook("typeText", "R");
+    await app.exec("window.__sr = undefined; window.__MDE__.save().then(v => window.__sr = v)");
+    const st2 = await app.waitFor(async () => {
+      const s = await app.state();
+      return s.dialogs.length ? s : false;
+    });
+    eq(st2.dialogs[0].title, "Plik tylko do odczytu", "okno tylko do odczytu");
+    await app.hook("answerDialog", "cancel");
+    eq(await app.waitFor(async () => (await app.exec("return window.__sr")) === false ? "false" : false), "false", "wynik zapisu RO");
+    eq(readFileSync(ro, "utf8"), "ro\n", "plik RO niezmieniony");
+    const left = readdirSync(dir).filter((f) => f.includes("mde-"));
+    eq(left, [], "pozostałe pliki tymczasowe");
+  } finally {
+    holder.kill();
+    chmodSync(ro, 0o666);
+    await app.stop(true);
+  }
+});
+
+// ------------------------------------------------------------------------------- B
+
+test("B1", "Zmiany zewnętrzne", "Niezmodyfikowany dokument odświeża się po zapisie/zastąpieniu przez inny program", async () => {
+  const dir = fixtureDir("B1");
+  const p = join(dir, "agent.md");
+  writeFileSync(p, "# Wersja 1\n\ntekst\n");
+  const { app } = await launch("B1", { dir, args: [p] });
+  try {
+    await app.hook("setSelection", 5, 5, false);
+    writeFileSync(p, "# Wersja 2\n\ntekst\n");
+    const ok = await app.waitFor(async () => (await app.hook("text")) === "# Wersja 2\n\ntekst\n", 6000);
+    assert(ok, "brak automatycznego odświeżenia (zapis bezpośredni)");
+    eq((await app.hook("selection")).head, 5, "pozycja kursora zachowana");
+    // Atomic replace: write temp + rename over the original (typical for editors/agents).
+    writeFileSync(join(dir, "agent.tmp"), "# Wersja 3\n");
+    renameSync(join(dir, "agent.tmp"), p);
+    assert(await app.waitFor(async () => (await app.hook("text")) === "# Wersja 3\n", 6000), "brak odświeżenia (zastąpienie)");
+    await waitRendered(app);
+    const outline = (await app.state()).outline.map((o) => o.text);
+    eq(outline, ["Wersja 3"], "struktura dokumentu po odświeżeniu");
+    eq((await app.state()).docs[0].dirty, false, "dirty");
+  } finally {
+    await app.stop(true);
+  }
+});
+
+test("B2", "Zmiany zewnętrzne", "Konflikt przy niezapisanych zmianach: komunikat, brak cichego nadpisania, ponowna zgoda przy kolejnej zmianie", async () => {
+  const dir = fixtureDir("B2");
+  const p = join(dir, "konflikt.md");
+  writeFileSync(p, "oryginał\n");
+  const { app } = await launch("B2", { dir, args: [p] });
+  try {
+    await app.hook("typeText", "lokalnie ");
+    writeFileSync(p, "zmiana agenta\n");
+    const c = await app.waitFor(async () => (await app.state()).docs[0].conflict, 6000);
+    eq(c && c.kind, "modified", "konflikt");
+    assert(await app.exec("return !!document.querySelector('.banner.warn')"), "baner konfliktu");
+    eq(await app.hook("text"), "lokalnie oryginał\n", "edytor nie nadpisany");
+    // "Keep my changes" then save → conflict again (dismissal is not consent)
+    await app.exec("document.querySelectorAll('.banner.warn .btn')[1].click()");
+    await sleep(200);
+    eq(await app.hook("save"), false, "zapis po zachowaniu zmian zgłasza konflikt");
+    eq(readFileSync(p, "utf8"), "zmiana agenta\n", "plik nie został nadpisany");
+    // Overwrite: consent applies only to the version shown; a newer external change blocks it.
+    const seen = (await app.state()).docs[0].conflict.diskHash;
+    writeFileSync(p, "kolejna zmiana agenta\n");
+    await app.waitFor(async () => (await app.state()).docs[0].conflict?.diskHash !== seen, 6000);
+    await app.exec("document.querySelectorAll('.banner.warn .btn')[3].click()");
+    await app.waitFor(async () => (await app.state()).dialogs.length > 0);
+    await app.hook("answerDialog", "ok");
+    await app.waitFor(async () => !(await app.state()).docs[0].dirty, 4000);
+    eq(readFileSync(p, "utf8"), "lokalnie oryginał\n", "świadome nadpisanie");
+  } finally {
+    await app.stop(true);
+  }
+});
+
+test("B3", "Zmiany zewnętrzne", "Usunięcie i zmiana nazwy pliku poza aplikacją – zawartość zachowana, użytkownik poinformowany", async () => {
+  const dir = fixtureDir("B3");
+  const p = join(dir, "usuwany.md");
+  const r = join(dir, "przenoszony.md");
+  writeFileSync(p, "treść do zachowania\n");
+  writeFileSync(r, "przenoszony\n");
+  const { app } = await launch("B3", { dir, args: [p, r] });
+  try {
+    renameSync(r, join(dir, "nowa nazwa.md"));
+    const moved = await app.waitFor(async () => (await app.state()).docs.find((d) => d.name === "nowa nazwa.md"), 6000);
+    assert(moved, "zmiana nazwy nie została rozpoznana");
+    await app.hook("run", "tab.prev");
+    unlinkSync(p);
+    const del = await app.waitFor(async () => (await app.state()).docs.find((d) => d.name === "usuwany.md")?.conflict?.kind === "deleted", 6000);
+    assert(del, "brak informacji o usunięciu");
+    eq(await app.hook("text"), "treść do zachowania\n", "zawartość zachowana");
+    assert((await app.state()).docs.find((d) => d.name === "usuwany.md").dirty, "usunięty dokument oznaczony jako niezapisany");
+  } finally {
+    await app.stop(true);
+  }
+});
+
+test("B4", "Odzyskiwanie", "Odzyskanie niezapisanych dokumentów (także nigdy niezapisanego) po wymuszonym zakończeniu procesu", async () => {
+  const dir = fixtureDir("B4");
+  const p = join(dir, "praca.md");
+  writeFileSync(p, "zapisane\n");
+  const dataDir = join(dir, ".appdata");
+  let { app } = await launch("B4", { dir, dataDir, args: [p] });
+  try {
+    await app.hook("typeText", "niezapisane ");
+    await app.hook("run", "file.new");
+    await app.hook("typeText", "Nowy dokument bez ścieżki 😀");
+    await sleep(4500); // recovery interval 3 s
+    await app.stop(true); // forced termination (taskkill /F)
+    eq(readFileSync(p, "utf8"), "zapisane\n", "oryginał nienaruszony po awarii");
+    ({ app } = await launch("B4", { dir, dataDir }));
+    const st = await app.waitFor(async () => {
+      const s = await app.state();
+      return s.recoveryOpen ? s : false;
+    }, 6000);
+    assert(st, "brak okna odzyskiwania");
+    eq(st.recoveryEntries.length, 2, "liczba kopii");
+    await app.exec("document.querySelector('.dialog .btn.primary').click()");
+    await app.waitFor(async () => (await app.state()).docs.length >= 2, 5000);
+    const s2 = await app.state();
+    const texts = [];
+    for (const d of s2.docs) {
+      await app.exec(`window.__MDE__.run('tab.next')`);
+    }
+    for (let i = 0; i < s2.docs.length; i++) {
+      texts.push(await app.hook("text"));
+      await app.hook("run", "tab.next");
+    }
+    assert(texts.includes("niezapisane zapisane\n"), `odzyskana treść pliku: ${JSON.stringify(texts)}`);
+    assert(texts.includes("Nowy dokument bez ścieżki 😀"), "odzyskany nowy dokument");
+    eq(readFileSync(p, "utf8"), "zapisane\n", "odzyskiwanie nie nadpisało oryginału");
+    assert(s2.docs.every((d) => d.dirty), "odzyskane dokumenty są niezapisane");
+  } finally {
+    await app.stop(true);
+  }
+});
+
+test("B5", "Odzyskiwanie", "Kopia robocza z nowszymi zmianami nie jest usuwana po zapisie starszej wersji; usuwana po pełnym zapisie", async () => {
+  const dir = fixtureDir("B5");
+  const p = join(dir, "doc.md");
+  writeFileSync(p, "v0\n");
+  const dataDir = join(dir, ".appdata");
+  const { app } = await launch("B5", { dir, dataDir, args: [p] });
+  const recDir = join(dataDir, "recovery");
+  const copies = () => (existsSync(recDir) ? readdirSync(recDir).map((f) => readFileSync(join(recDir, f), "utf8")) : []);
+  try {
+    await app.hook("typeText", "A");
+    await sleep(3500);
+    eq(copies().length, 1, "kopia robocza utworzona");
+    // Save, and type immediately while the save is in progress.
+    await app.execAsync("const cb=arguments[0]; const p = window.__MDE__.save(); window.__MDE__.typeText('B'); p.then(cb)");
+    await sleep(3500);
+    const c = copies();
+    eq(c.length, 1, "kopia z nowszymi zmianami zachowana");
+    assert(JSON.parse(c[0]).content.startsWith("BAv0") || JSON.parse(c[0]).content.startsWith("ABv0") || JSON.parse(c[0]).content.includes("B"), "kopia zawiera najnowszą zmianę");
+    assert((await app.state()).docs[0].dirty, "dokument nadal niezapisany");
+    await app.hook("save");
+    await sleep(500);
+    eq(copies().length, 0, "kopia usunięta po zapisie");
+  } finally {
+    await app.stop(true);
+  }
+});
+
+test("B6", "Odzyskiwanie", "Uruchomienie po uszkodzeniu plików ustawień i sesji", async () => {
+  const dir = fixtureDir("B6");
+  const dataDir = join(dir, ".appdata");
+  mkdirSync(dataDir, { recursive: true });
+  writeFileSync(join(dataDir, "settings.json"), "{ to nie jest json");
+  writeFileSync(join(dataDir, "session.json"), "\u0000\u0001śmieci");
+  mkdirSync(join(dataDir, "recovery"), { recursive: true });
+  writeFileSync(join(dataDir, "recovery", "zly.json"), "{{{");
+  const { app } = await launch("B6", { dir, dataDir });
+  try {
+    const st = await app.state();
+    eq(st.settings.theme, "deepDark", "ustawienia domyślne");
+    const files = readdirSync(dataDir);
+    assert(files.some((f) => f.startsWith("settings.corrupt-")), "kopia uszkodzonych ustawień");
+    assert(files.some((f) => f.startsWith("session.corrupt-")), "kopia uszkodzonej sesji");
+  } finally {
+    await app.stop(true);
+  }
+});
+
+// ------------------------------------------------------------------------------- C
+
+test("C1", "Edytor", "Narzędzia formatowania na zaznaczeniu, bez zaznaczenia i wielowierszowo; cofanie i ponawianie", async () => {
+  const dir = fixtureDir("C1");
+  const p = join(dir, "f.md");
+  writeFileSync(p, "słowo\nlinia dwa\n");
+  const { app } = await launch("C1", { dir, args: [p] });
+  try {
+    await app.hook("setSelection", 0, 5);
+    await app.hook("run", "fmt.bold");
+    eq(await app.hook("text"), "**słowo**\nlinia dwa\n", "pogrubienie zaznaczenia");
+    const sel = await app.hook("selection");
+    eq([sel.from, sel.to], [2, 7], "zaznaczenie zachowane");
+    await app.hook("run", "fmt.bold");
+    eq(await app.hook("text"), "słowo\nlinia dwa\n", "ponowne użycie usuwa");
+    await app.hook("setSelection", 0, 15);
+    await app.hook("run", "fmt.ul");
+    eq(await app.hook("text"), "- słowo\n- linia dwa\n", "lista wielowierszowa");
+    await app.hook("run", "fmt.h2");
+    eq(await app.hook("text"), "## słowo\n## linia dwa\n", "nagłówek wielowierszowy zastępuje znacznik listy");
+    await app.hook("run", "edit.undo");
+    await app.hook("run", "edit.undo");
+    eq(await app.hook("text"), "słowo\nlinia dwa\n", "cofanie");
+    await app.hook("run", "edit.redo");
+    eq(await app.hook("text"), "- słowo\n- linia dwa\n", "ponawianie");
+    // No selection: insert empty pair, cursor inside
+    const len = (await app.hook("text")).length;
+    await app.hook("setSelection", len, len);
+    await app.hook("run", "fmt.italic");
+    await app.hook("typeText", "k");
+    eq((await app.hook("text")).endsWith("*k*"), true, "kursywa bez zaznaczenia");
+    // Keyboard shortcut Ctrl+B through the real keyboard
+    await app.hook("setSelection", 2, 7);
+    await app.keys([{ down: KEY.CTRL }, "b", { up: KEY.CTRL }]);
+    assert((await app.hook("text")).startsWith("- **słowo**"), "Ctrl+B");
+    // Toolbar click keeps the selection
+    await app.hook("setSelection", 4, 9);
+    const btn = await app.find("button.tool[aria-label='Przekreślenie']");
+    await app.click(btn);
+    assert((await app.hook("text")).startsWith("- **~~słowo~~**"), "przycisk paska narzędzi");
+    const s2 = await app.hook("selection");
+    eq(s2.to - s2.from, 5, "zaznaczenie po kliknięciu narzędzia");
+  } finally {
+    await app.stop(true);
+  }
+});
+
+test("C2", "Podgląd", "Renderowanie CommonMark/GFM, aktualizacja na żywo, brak nieaktualnego podglądu po przełączeniu", async () => {
+  const dir = fixtureDir("C2");
+  const a = join(dir, "a.md");
+  const b = join(dir, "b.md");
+  writeFileSync(a, SAMPLE);
+  writeFileSync(b, "# Drugi\n\nInny dokument.\n");
+  const { app } = await launch("C2", { dir, args: [a, b] });
+  try {
+    await app.hook("run", "tab.prev");
+    await waitRendered(app);
+    const html = await app.hook("previewHtml");
+    for (const tag of ["<h1", "<h2", "<strong>", "<em>", "<del>", "<table>", "<th>", "<blockquote>", "<pre", "hljs-keyword", "task-checkbox", "<code>", "<a "]) assert(html.includes(tag), `brak ${tag}`);
+    const txt = await app.hook("previewText");
+    assert(txt.includes("Etykieta linku") && !txt.includes("https://example.com/strona"), "link: etykieta zamiast URL");
+    await app.hook("setSelection", 0, 0);
+    await app.hook("typeText", "Nowy akapit na żywo\n\n");
+    await waitRendered(app);
+    assert((await app.hook("previewText")).startsWith("Nowy akapit na żywo"), "aktualizacja na żywo");
+    await app.hook("run", "tab.next");
+    await waitRendered(app);
+    const t2 = await app.hook("previewText");
+    assert(t2.includes("Inny dokument") && !t2.includes("Nowy akapit"), "podgląd po przełączeniu");
+  } finally {
+    await app.stop(true);
+  }
+});
+
+test("C3", "Checklisty", "Kliknięcie checkboxa zmienia właściwy znacznik (powtórzone zadania, zagnieżdżenie), gwiazdka, cofanie, brak zapisu", async () => {
+  const dir = fixtureDir("C3");
+  const a = join(dir, "c.md");
+  writeFileSync(a, SAMPLE);
+  const { app } = await launch("C3", { dir, args: [a] });
+  try {
+    await waitRendered(app);
+    await app.hook("clickCheckbox", 1); // second "zadanie"
+    await sleep(100);
+    let t = await app.hook("text");
+    assert(t.includes("- [ ] zadanie\n- [x] zadanie\n  - [x] zagnieżdżone"), "zmieniono właściwy (drugi) element");
+    assert((await app.state()).docs[0].dirty, "gwiazdka/dirty");
+    await waitRendered(app);
+    await app.hook("clickCheckbox", 2); // nested
+    t = await app.hook("text");
+    assert(t.includes("  - [ ] zagnieżdżone"), "zagnieżdżone zadanie");
+    await waitRendered(app);
+    const checked = await app.exec("return [...document.querySelectorAll('input.task-checkbox')].map(c=>c.checked)");
+    eq(checked, [false, true, false], "podgląd zaktualizowany");
+    await app.hook("run", "edit.undo");
+    await app.hook("run", "edit.undo");
+    eq(await app.hook("text"), SAMPLE, "cofanie obu zmian");
+    eq(readFileSync(a, "utf8"), SAMPLE, "plik nie zapisany automatycznie");
+  } finally {
+    await app.stop(true);
+  }
+});
+
+test("C4", "Struktura", "Outline: nagłówki (w tym Setext, bez kodu), kliknięcie przenosi edytor i podgląd, bieżąca sekcja", async () => {
+  const dir = fixtureDir("C4");
+  const a = join(dir, "o.md");
+  const lines = ["# Pierwszy", "", ...Array.from({ length: 80 }, (_, i) => `akapit ${i}\n`), "Setext drugi", "------------", "", "```md", "# nie nagłówek", "```", "", "## Pierwszy", "", ...Array.from({ length: 80 }, (_, i) => `tekst ${i}\n`)];
+  writeFileSync(a, lines.join("\n"));
+  const { app } = await launch("C4", { dir, args: [a] });
+  try {
+    await waitRendered(app);
+    const st = await app.state();
+    eq(st.outline.map((o) => `${o.depth}:${o.text}`), ["1:Pierwszy", "2:Setext drugi", "2:Pierwszy"], "nagłówki");
+    const rows = await app.findAll(".outline-row");
+    await app.click(rows[2]);
+    await sleep(500);
+    const sel = await app.hook("selection");
+    const text = await app.hook("text");
+    assert(text.slice(0, sel.head).endsWith("## Pierwszy"), "kursor przy nagłówku");
+    const pv = await app.exec("const h=document.querySelectorAll('.md h2')[1]; const s=document.querySelector('.preview-scroll'); return h.getBoundingClientRect().top - s.getBoundingClientRect().top");
+    assert(pv >= -2 && pv < 60, `podgląd przewinięty do nagłówka (${pv})`);
+    eq((await app.state()).activeHeading, 2, "bieżąca sekcja");
+  } finally {
+    await app.stop(true);
+  }
+});
+
+// ------------------------------------------------------------------------------- D
+
+const SEL_CASES = [
+  ["słowo", "ważna", "ważna"],
+  ["fragment słowa", "nformac", "nformac"],
+  ["kilka słów", "ważna informacja", "ważna informacja"],
+  ["pogrubienie ze znacznikami", "**ważna informacja**", "ważna informacja"],
+  ["kursywa", "*kursywą*", "kursywą"],
+  ["kilka typów formatowania", "*kursywą*, ~~przekreśleniem~~", "kursywą|, |przekreśleniem"],
+  ["etykieta linku", "Etykieta linku", "Etykieta linku"],
+  ["URL linku (brak odpowiednika)", "https://example.com/strona", ""],
+  ["fragment tabeli", "wartość 2", "wartość 2"],
+  ["fragment bloku kodu", "odpowiedz = 42", "odpowiedz = |42"],
+  ["polskie znaki i emoji", "😀 gęślą", "😀 gęślą"],
+  ["encja", "&amp;", "&"],
+  ["znak ucieczki", "\\*gwiazdka\\*", "*gwiazdka*"],
+  ["wielowierszowe (cytat)", "pierwszy\n> ciąg", "pierwszy\nciąg"],
+  ["same znaczniki", "**", ""],
+];
+
+test("D1", "Synchronizacja", "Zaznaczenie edytor → podgląd: dokładne zakresy znaków dla przypadków ze specyfikacji", async () => {
+  const dir = fixtureDir("D1");
+  const a = join(dir, "s.md");
+  writeFileSync(a, SAMPLE);
+  const { app } = await launch("D1", { dir, args: [a] });
+  try {
+    await waitRendered(app);
+    const fails = [];
+    for (const [name, needle, expected] of SEL_CASES) {
+      const from = SAMPLE.indexOf(needle);
+      await app.hook("setSelection", from, from + needle.length);
+      await sleep(30);
+      const got = (await app.hook("previewHighlight")).join("|");
+      if (got !== expected) fails.push(`${name}: ${JSON.stringify(got)} ≠ ${JSON.stringify(expected)}`);
+    }
+    // Repeated text: second occurrence maps to the second rendered occurrence.
+    const second = SAMPLE.indexOf("powtórka", SAMPLE.indexOf("powtórka") + 1);
+    await app.hook("setSelection", second, second + 8);
+    const off = await app.exec("const r=[...CSS.highlights.get('md-sync')][0]; return r.startOffset");
+    if (off !== "powtórka tutaj i ".length) fails.push(`powtórzony tekst: offset ${off}`);
+    // Reverse selection
+    const f = SAMPLE.indexOf("ważna");
+    await app.hook("setSelection", f + 5, f);
+    if ((await app.hook("previewHighlight")).join("") !== "ważna") fails.push("zaznaczenie odwrotne");
+    // Focus stays in editor, document unchanged
+    const s = await app.hook("selection");
+    if (!s.hasFocus) fails.push("fokus edytora utracony");
+    const st = await app.state();
+    if (st.docs[0].dirty) fails.push("zaznaczanie zmieniło status zapisu");
+    assert(fails.length === 0, fails.join("; "));
+  } finally {
+    await app.stop(true);
+  }
+});
+
+const REV_CASES = [
+  ["słowo", "ważna", 0, "ważna"],
+  ["fragment słowa", "nformac", 0, "nformac"],
+  ["kilka typów formatowania", "kursywą, przekreśleniem", 0, "kursywą*, ~~przekreśleniem"],
+  ["etykieta linku", "Etykieta linku", 0, "Etykieta linku"],
+  ["tabela", "wartość 1", 0, "wartość 1"],
+  ["kod", "odpowiedz = 42", 0, "odpowiedz = 42"],
+  ["emoji i polskie znaki", "😀 gęślą", 0, "😀 gęślą"],
+  ["encja", "&", 0, "&amp;"],
+  ["wielowierszowe", "pierwszy\nciąg", 0, "pierwszy\n> ciąg"],
+  ["powtórzony tekst", "powtórka", 1, "powtórka"],
+  ["nagłówek", "Tytuł", 0, "Tytuł"],
+  ["lista", "zagnieżdżony", 0, "zagnieżdżony"],
+];
+
+test("D2", "Synchronizacja", "Zaznaczenie podgląd → edytor: dokładne zakresy, kierunek odwrotny, bez zmiany dokumentu i zaznaczenia edytora", async () => {
+  const dir = fixtureDir("D2");
+  const a = join(dir, "s.md");
+  writeFileSync(a, SAMPLE);
+  const { app } = await launch("D2", { dir, args: [a] });
+  try {
+    await waitRendered(app);
+    await app.hook("setSelection", 0, 0, false);
+    const fails = [];
+    for (const [name, text, nth, expected] of REV_CASES) {
+      for (const backwards of [false, true]) {
+        await app.hook("selectInPreview", text, nth, backwards);
+        await sleep(60);
+        const hl = await app.hook("editorSyncHighlight");
+        const got = hl.map((h) => h.text).join("|");
+        if (got !== expected) fails.push(`${name}${backwards ? " (wstecz)" : ""}: ${JSON.stringify(got)} ≠ ${JSON.stringify(expected)}`);
+      }
+    }
+    // Repeated text maps to the right occurrence
+    await app.hook("selectInPreview", "powtórka", 1);
+    await sleep(60);
+    const hl = await app.hook("editorSyncHighlight");
+    const second = SAMPLE.indexOf("powtórka", SAMPLE.indexOf("powtórka") + 1);
+    if (hl[0]?.from !== second) fails.push(`powtórzenie: from ${hl[0]?.from} ≠ ${second}`);
+    const sel = await app.hook("selection");
+    if (sel.from !== 0 || sel.to !== 0) fails.push("zaznaczenie edytora zmienione");
+    if ((await app.state()).docs[0].dirty) fails.push("dokument zmieniony");
+    // Collapsing the preview selection clears the editor highlight.
+    await app.hook("clearPreviewSelection");
+    await sleep(60);
+    if ((await app.hook("editorSyncHighlight")).length) fails.push("podświetlenie nie zostało usunięte");
+    assert(fails.length === 0, fails.join("; "));
+  } finally {
+    await app.stop(true);
+  }
+});
+
+test("D3", "Synchronizacja", "Zaznaczenie myszą w podglądzie i klawiaturą w edytorze; brak pętli; poprawność po edycji i przełączeniu zakładki", async () => {
+  const dir = fixtureDir("D3");
+  const a = join(dir, "s.md");
+  const b = join(dir, "t.md");
+  writeFileSync(a, SAMPLE);
+  writeFileSync(b, "Inny **tekst** tutaj.\n");
+  const { app } = await launch("D3", { dir, args: [a, b] });
+  try {
+    await app.hook("run", "tab.prev");
+    await waitRendered(app);
+    // Mouse: double-click a word in the preview.
+    const el = await app.find(".md strong");
+    const rect = await app.exec("const r=document.querySelector('.md strong').getBoundingClientRect(); return {x: Math.round(r.left+8), y: Math.round(r.top + r.height/2)}");
+    await app.pointer([{ type: "pointerMove", x: rect.x, y: rect.y, origin: "viewport" }, { type: "pointerDown", button: 0 }, { type: "pointerUp", button: 0 }, { type: "pointerDown", button: 0 }, { type: "pointerUp", button: 0 }]);
+    await sleep(150);
+    const hl = await app.hook("editorSyncHighlight");
+    eq(hl.map((h) => h.text.trim()), ["ważna"], "dwuklik w podglądzie");
+    void el;
+    // Keyboard: Shift+Right in the editor.
+    const cm = await app.find(".cm-content");
+    await app.click(cm);
+    const start = SAMPLE.indexOf("Zwykły");
+    await app.hook("setSelection", start, start);
+    await app.keys([{ down: KEY.SHIFT }, KEY.RIGHT, KEY.RIGHT, KEY.RIGHT, KEY.RIGHT, KEY.RIGHT, KEY.RIGHT, { up: KEY.SHIFT }]);
+    await sleep(60);
+    eq((await app.hook("previewHighlight")).join(""), "Zwykły", "Shift+strzałki w edytorze");
+    // No event loop: revisions stay constant over time.
+    const rev = await app.hook("revision");
+    await sleep(500);
+    eq(await app.hook("revision"), rev, "brak zapętlenia/zmian dokumentu");
+    // After editing, mapping is rebuilt for the new text.
+    await app.hook("setSelection", 0, 0);
+    await app.hook("typeText", "Dopisek. ");
+    await waitRendered(app);
+    const f = SAMPLE.indexOf("ważna") + "Dopisek. ".length;
+    await app.hook("setSelection", f, f + 5);
+    eq((await app.hook("previewHighlight")).join(""), "ważna", "po edycji");
+    // After switching tabs.
+    await app.hook("run", "tab.next");
+    await waitRendered(app);
+    await app.hook("setSelection", 7, 12);
+    eq((await app.hook("previewHighlight")).join(""), "tekst", "po przełączeniu zakładki");
+  } finally {
+    await app.stop(true);
+  }
+});
+
+test("D4", "Synchronizacja", "Przewijanie: edytor → podgląd i podgląd → edytor wg pozycji źródłowych; wyłączenie synchronizacji", async () => {
+  const dir = fixtureDir("D4");
+  const a = join(dir, "long.md");
+  const parts = [];
+  for (let i = 1; i <= 60; i++) {
+    parts.push(`## Sekcja ${i}`, "", `Tekst sekcji ${i}.`, "");
+    if (i % 5 === 0) parts.push("```", ...Array.from({ length: 12 }, (_, k) => `kod ${i}.${k}`), "```", "");
+    if (i % 7 === 0) parts.push("| a | b |", "|---|---|", ...Array.from({ length: 6 }, () => "| x | y |"), "");
+  }
+  writeFileSync(a, parts.join("\n"));
+  const { app } = await launch("D4", { dir, args: [a] });
+  try {
+    await waitRendered(app);
+    await sleep(300);
+    const box = await app.exec("const r=document.querySelector('.cm-scroller').getBoundingClientRect(); return {x: Math.round(r.left+r.width/2), y: Math.round(r.top+r.height/2)}");
+    await app.wheel(box.x, box.y, 2400);
+    await sleep(600);
+    const check = async () =>
+      app.exec(`
+        const v = document.querySelector('.cm-scroller'); const pv = document.querySelector('.preview-scroll');
+        const lines = [...document.querySelectorAll('.cm-line')];
+        const top = v.getBoundingClientRect().top;
+        const firstLine = lines.find(l => l.getBoundingClientRect().bottom > top + 4);
+        const heads = [...document.querySelectorAll('.md h2')];
+        const ptop = pv.getBoundingClientRect().top;
+        const visibleHead = heads.find(h => h.getBoundingClientRect().bottom > ptop + 2);
+        // section number of the first visible heading in editor (scan upward)
+        let idx = lines.indexOf(firstLine), sec = null;
+        for (let i = idx; i >= 0 && sec === null; i--) { const m = /^## Sekcja (\\d+)/.exec(lines[i].textContent); if (m) sec = +m[1]; }
+        const pm = /Sekcja (\\d+)/.exec(visibleHead ? visibleHead.textContent : '');
+        return { editorSec: sec, previewSec: pm ? +pm[1] : null, et: v.scrollTop, pt: pv.scrollTop };`);
+    let r = await check();
+    assert(r.et > 500, `edytor nie przewinięty (${JSON.stringify(r)})`);
+    assert(r.previewSec !== null && Math.abs(r.previewSec - r.editorSec) <= 1, `edytor→podgląd: ${JSON.stringify(r)}`);
+    const pbox = await app.exec("const r=document.querySelector('.preview-scroll').getBoundingClientRect(); return {x: Math.round(r.left+r.width/2), y: Math.round(r.top+r.height/2)}");
+    await app.wheel(pbox.x, pbox.y, 3000);
+    await sleep(600);
+    r = await check();
+    assert(Math.abs(r.previewSec - r.editorSec) <= 1, `podgląd→edytor: ${JSON.stringify(r)}`);
+    // Stability: no fight / drift without input.
+    const before = await check();
+    await sleep(800);
+    const after = await check();
+    eq([after.et, after.pt], [before.et, before.pt], "brak walki paneli");
+    // Disable sync: editor scroll leaves preview untouched.
+    await app.hook("run", "view.syncScroll");
+    await app.wheel(box.x, box.y, 1200);
+    await sleep(500);
+    const off = await check();
+    eq(off.pt, after.pt, "po wyłączeniu synchronizacji podgląd nie przewija się");
+  } finally {
+    await app.stop(true);
+  }
+});
+
+// ------------------------------------------------------------------------------- E
+
+test("E1", "Ustawienia", "Motywy, niezależne nadpisania kolorów, przywracanie domyślnych, zapamiętanie po restarcie, panele", async () => {
+  const dir = fixtureDir("E1");
+  const dataDir = join(dir, ".appdata");
+  let { app } = await launch("E1", { dir, dataDir });
+  const cssVar = (n) => app.exec(`return getComputedStyle(document.documentElement).getPropertyValue('${n}').trim()`);
+  try {
+    eq(await cssVar("--ui-bg"), "#151516", "Deep Dark domyślnie");
+    await app.hook("run", "view.themeDark");
+    eq(await cssVar("--preview-bg"), "#0F131B", "Dark");
+    await app.exec("window.__MDE__.run('app.settings')");
+    // Override accent via the settings UI (Kolory page)
+    await app.exec("[...document.querySelectorAll('.settings-nav button')].find(b=>b.textContent==='Kolory').click()");
+    await sleep(100);
+    const hex = await app.find(".color-row input.hex");
+    await app.exec("const i=document.querySelector('.color-row input.hex'); i.focus(); i.select();");
+    await app.sendKeys(hex, "#123456");
+    await sleep(300);
+    eq(await cssVar("--ui-bg"), "#123456", "nadpisanie koloru motywu Dark");
+    // Invalid value rejected
+    await app.exec("const i=document.querySelector('.color-row input.hex'); i.focus(); i.select();");
+    await app.sendKeys(hex, "#zzz");
+    eq(await cssVar("--ui-bg"), "#123456", "walidacja HEX");
+    await app.keys([KEY.ESC]);
+    await app.hook("run", "view.themeDeepDark");
+    eq(await cssVar("--ui-bg"), "#151516", "Deep Dark niezależny od nadpisań Dark");
+    await app.hook("run", "view.themeDark");
+    eq(await cssVar("--ui-bg"), "#123456", "nadpisanie Dark zachowane");
+    await app.hook("run", "view.sidebar");
+    await app.hook("run", "view.previewOnly");
+    await sleep(800);
+    await app.stop(true);
+    ({ app } = await launch("E1", { dir, dataDir }));
+    const st = await app.state();
+    eq(st.settings.theme, "dark", "motyw po restarcie");
+    eq(st.settings.themeOverrides.dark.uiBg, "#123456", "kolor po restarcie");
+    eq([st.settings.layout.sidebar, st.settings.layout.editor, st.settings.layout.preview], [false, false, true], "panele po restarcie");
+    // Panels can always be shown again (status bar buttons exist)
+    assert(await app.exec("return document.querySelectorAll('.statusbar .status-btn').length === 4"), "przyciski przywracania paneli");
+    await app.hook("run", "view.both");
+    await app.exec("window.__MDE__.run('app.settings')");
+    await app.exec("[...document.querySelectorAll('.settings-nav button')].find(b=>b.textContent==='Kolory').click()");
+    await sleep(100);
+    await app.exec("[...document.querySelectorAll('.settings-page .btn')].find(b=>b.textContent.startsWith('Przywróć domyślne kolory')).click()");
+    await sleep(200);
+    eq(await app.exec("return getComputedStyle(document.documentElement).getPropertyValue('--ui-bg').trim()"), "#1C1C1C", "przywrócenie domyślnych");
+  } finally {
+    await app.stop(true);
+  }
+});
+
+test("E2", "Sesja", "Przywracanie sesji: folder, zakładki, kolejność, aktywna zakładka, kursor", async () => {
+  const dir = fixtureDir("E2");
+  const dataDir = join(dir, ".appdata");
+  const files = ["1.md", "2.md", "3.md"].map((n) => join(dir, n));
+  for (const f of files) writeFileSync(f, `plik ${f.slice(-4)}\n`);
+  let { app } = await launch("E2", { dir, dataDir, args: files });
+  try {
+    await app.hook("openFolder", dir);
+    await app.hook("run", "tab.prev");
+    await app.hook("setSelection", 3, 5);
+    await sleep(1200);
+    await app.stop(true);
+    ({ app } = await launch("E2", { dir, dataDir }));
+    const st = await app.state();
+    eq(st.docs.map((d) => d.name), ["1.md", "2.md", "3.md"], "kolejność zakładek");
+    eq(st.docs.find((d) => d.id === st.activeId).name, "2.md", "aktywna zakładka");
+    eq(st.workspace?.toLowerCase(), dir.toLowerCase(), "folder");
+    const s = await app.hook("selection");
+    eq([s.anchor, s.head], [3, 5], "pozycja kursora");
+  } finally {
+    await app.stop(true);
+  }
+});
+
+test("E3", "Interfejs", "Skróty: Ctrl+N, Ctrl+W, Ctrl+F/H w edytorze; skróty nie przechwytują pól tekstowych", async () => {
+  const dir = fixtureDir("E3");
+  const { app } = await launch("E3", { dir });
+  try {
+    await app.keys([{ down: KEY.CTRL }, "n", { up: KEY.CTRL }]);
+    eq((await app.state()).docs.length, 1, "Ctrl+N");
+    await app.keys([{ down: KEY.CTRL }, "h", { up: KEY.CTRL }]);
+    await sleep(200);
+    eq(await app.exec("return document.activeElement && document.activeElement.name"), "replace", "Ctrl+H otwiera zamianę");
+    // Typing Ctrl+B in the search field must not format the document
+    await app.keys([{ down: KEY.CTRL }, "b", { up: KEY.CTRL }]);
+    eq(await app.hook("text"), "", "Ctrl+B w polu wyszukiwania nie zmienia dokumentu");
+    await app.keys([KEY.ESC]);
+    await app.keys([{ down: KEY.CTRL }, "w", { up: KEY.CTRL }]);
+    await sleep(200);
+    eq((await app.state()).docs.length, 0, "Ctrl+W");
+  } finally {
+    await app.stop(true);
+  }
+});
+
+// ------------------------------------------------------------------------------- F
+
+test("F1", "Bezpieczeństwo", "Skrypty i aktywny HTML nie są wykonywane, niebezpieczne URL zablokowane, brak automatycznych żądań sieciowych", async () => {
+  const dir = fixtureDir("F1");
+  const p = join(dir, "xss.md");
+  writeFileSync(
+    p,
+    [
+      "<script>window.__pwned = 1</script>",
+      "",
+      '<img src="x" onerror="window.__pwned = 2">',
+      "",
+      "[klik](javascript:window.__pwned=3) [data](data:text/html,<script>1</script>) [vb](vbscript:msgbox) [plik](file:///C:/Windows/win.ini)",
+      "",
+      "![zdalny](https://example.com/tracker.png)",
+      "",
+      '<iframe src="https://example.com"></iframe>',
+    ].join("\n"),
+  );
+  const { app } = await launch("F1", { dir, args: [p] });
+  try {
+    await waitRendered(app);
+    await sleep(500);
+    eq(await app.exec("return window.__pwned === undefined"), true, "brak wykonania skryptów");
+    eq(await app.exec("return document.querySelectorAll('.md script, .md iframe, .md img[onerror]').length"), 0, "brak aktywnych elementów");
+    eq(await app.exec("return [...document.querySelectorAll('.md a')].map(a => a.dataset.kind)"), ["blocked", "blocked", "blocked", "blocked"], "blokada schematów");
+    await app.exec("document.querySelector('.md a').click()");
+    await sleep(300);
+    eq(await app.exec("return window.__pwned === undefined && location.host"), "tauri.localhost", "brak nawigacji/wykonania po kliknięciu");
+    eq(await app.exec("return performance.getEntriesByType('resource').filter(e => /example\\.com/.test(e.name)).length"), 0, "brak żądań do zdalnych zasobów");
+    assert(await app.exec("return !!document.querySelector('.img-placeholder .img-load')"), "placeholder obrazu zdalnego");
+    // Tauri internals are not reachable from document content: no global __TAURI__.
+    eq(await app.exec("return typeof window.__TAURI__"), "undefined", "brak globalnego API Tauri");
+  } finally {
+    await app.stop(true);
+  }
+});
+
+test("F2", "Bezpieczeństwo", "Lokalne obrazy: dozwolone w folderze dokumentu, blokada ścieżek spoza (względne ../, bezwzględne)", async () => {
+  const dir = fixtureDir("F2");
+  const docs = join(dir, "docs");
+  mkdirSync(docs);
+  const png = Buffer.from("89504E470D0A1A0A0000000D49484452000000010000000108060000001F15C4890000000D4944415478DA63F8FFFF3F0005FE02FEA7D6A5E70000000049454E44AE426082", "hex");
+  writeFileSync(join(docs, "obraz ok.png"), png);
+  writeFileSync(join(dir, "sekret.png"), png);
+  const p = join(docs, "img.md");
+  writeFileSync(p, `![ok](obraz%20ok.png)\n\n![zly](../sekret.png)\n\n![abs](${join(dir, "sekret.png").replace(/\\/g, "/")})\n`);
+  const { app } = await launch("F2", { dir, args: [p] });
+  try {
+    await waitRendered(app);
+    await sleep(800);
+    const r = await app.exec("return [...document.querySelectorAll('.md img')].map(i => i.alt + ':' + (i.complete && i.naturalWidth > 0))");
+    eq(r, ["ok:true", "zly:false", "abs:false"], "dostęp do obrazów");
+    const status = await app.execAsync(`const cb=arguments[arguments.length-1]; fetch('http://mdasset.localhost/' + encodeURIComponent(arguments[0])).then(r=>cb(r.status), e=>cb('err:'+e))`, join(dir, "..", "..", "..", "..", "package.json"));
+    assert(status === 403 || String(status).startsWith("err"), `dostęp do pliku spoza obszaru: ${status}`);
+  } finally {
+    await app.stop(true);
+  }
+});
+
+// ------------------------------------------------------------------------------- G
+
+test("G1", "Windows", "Pojedyncza instancja: kolejne pliki (spacje, polskie znaki) otwierają się w istniejącym oknie; ponowne otwarcie aktywuje zakładkę; zakończenie procesu", async () => {
+  const dir = fixtureDir("G1");
+  const a = join(dir, "pierwszy plik.md");
+  const b = join(dir, "Żółty dokument ąę.md");
+  writeFileSync(a, "a\n");
+  writeFileSync(b, "b\n");
+  const { app } = await launch("G1", { dir, args: [a] });
+  try {
+    execSync(`"${EXE}" "${b}"`, { env: { ...process.env, MDE_TEST: "1", MDE_DATA_DIR: join(dir, ".appdata") }, stdio: "ignore", timeout: 15000 });
+    const st = await app.waitFor(async () => {
+      const s = await app.state();
+      return s.docs.length === 2 ? s : false;
+    }, 6000);
+    assert(st, "plik nie otworzył się w istniejącej instancji");
+    eq(st.docs.find((d) => d.id === st.activeId).name, "Żółty dokument ąę.md", "aktywna nowa zakładka");
+    execSync(`"${EXE}" "${a}"`, { env: { ...process.env, MDE_TEST: "1", MDE_DATA_DIR: join(dir, ".appdata") }, stdio: "ignore", timeout: 15000 });
+    await sleep(800);
+    const s2 = await app.state();
+    eq(s2.docs.length, 2, "brak duplikatu");
+    eq(s2.docs.find((d) => d.id === s2.activeId).name, "pierwszy plik.md", "aktywacja istniejącej zakładki");
+    const count = execSync('tasklist /FI "IMAGENAME eq markdown-editor.exe" /NH').toString().split("\n").filter((l) => l.includes("markdown-editor")).length;
+    eq(count, 1, "jeden proces aplikacji");
+    // Close via the window close request (no dirty docs) → process must exit.
+    await app.exec("window.__MDE__.run('app.quit')");
+    const gone = await app.waitFor(async () => !execSync('tasklist /FI "IMAGENAME eq markdown-editor.exe" /NH').toString().includes("markdown-editor"), 8000).catch(() => false);
+    assert(gone, "proces nie zakończył się po zamknięciu okna");
+  } finally {
+    await app.stop(true);
+  }
+});
+
+// ------------------------------------------------------------------------------- runner
+
+const selected = tests.filter((t) => !filter || t.id.startsWith(filter) || t.area.includes(filter));
+for (const t of selected) {
+  const t0 = Date.now();
+  process.stdout.write(`${t.id} ${t.name} ... `);
+  try {
+    await t.fn();
+    results.push({ id: t.id, area: t.area, name: t.name, status: "PASS", ms: Date.now() - t0 });
+    console.log("PASS");
+  } catch (e) {
+    results.push({ id: t.id, area: t.area, name: t.name, status: "FAIL", ms: Date.now() - t0, error: String(e.message ?? e) });
+    console.log(`FAIL\n    ${e.message ?? e}`);
+    try {
+      execSync("taskkill /F /IM markdown-editor.exe", { stdio: "ignore" });
+    } catch {}
+  }
+}
+const outFile = join(WORK, `results${filter ? "-" + filter : ""}.json`);
+mkdirSync(WORK, { recursive: true });
+writeFileSync(outFile, JSON.stringify({ exe: EXE, date: new Date().toISOString(), results }, null, 2));
+const pass = results.filter((r) => r.status === "PASS").length;
+console.log(`\n${pass}/${results.length} PASS  → ${outFile}`);
+process.exit(pass === results.length ? 0 : 1);

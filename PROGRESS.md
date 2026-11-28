@@ -1,0 +1,34 @@
+# Stan realizacji (plik roboczy)
+
+Specyfikacja: `docs/SPEC.md`. Aktualizowany po każdym istotnym etapie.
+
+## Środowisko
+- Windows 10 Home 19045, i7-6700K (4C/8T), 32 GB RAM, WebView2 158.0.4370.45.
+- Node 26.13.1 / npm 11.20, Rust 1.100.1 (rustup, user-level), VS 2022 Build Tools (C++), Windows SDK 22621 – zainstalowane przez winget.
+- `src-tauri/.cargo/config.toml`: `jobs = 1` (równoległy rustc losowo zgłaszał „only metadata stub found for rlib dependency core”).
+- E2E: tauri-driver 2.1.0 (`cargo install`), msedgedriver 158.0.4370.45 w `tests/e2e/.work/driver/` (oficjalne źródło Microsoft).
+
+## Zakończone
+- [x] Backend Rust (odczyt/kodowania, bezpieczny zapis, drzewo, watcher, magazyn, `mdasset`, single instance, nawigacja). 16 testów Rust.
+- [x] Parser + renderer z mapą źródłową, synchronizacja zaznaczenia i przewijania.
+- [x] Pełny frontend: edytor, formatowanie, zakładki, drzewo, outline, podgląd, checklisty, dialogi, menu, ustawienia, motywy, sesja, odzyskiwanie, D&D.
+- [x] Testy jednostkowe: 73 (Vitest). E2E WebDriver: 24 scenariusze – wszystkie PASS na buildzie debug z osadzonymi zasobami.
+- [x] Kontrola wizualna na zrzutach (tests/e2e/screens.mjs) – poprawione: kolizja klasy `.md` w drzewie, zaznaczenie pod aktywnym wierszem, warstwy menu/dialogów, punkty list mieszanych.
+- [x] Instalator NSIS: polskie komunikaty (`src-tauri/nsis/Polish.nsh`), własne hooki skojarzeń (`src-tauri/nsis/hooks.nsh`) – tylko „Otwórz za pomocą”, bez zmiany domyślnego programu.
+- [x] Dokumentacja: README, docs/TECHNICAL.md, CHANGELOG, THIRD_PARTY_LICENSES (generowane).
+
+## W toku
+- [ ] Finalny build release + pełne E2E na release + pomiary wydajności (tests/e2e/perf.mjs).
+- [ ] Instalacja testowa (per user, /S), sprawdzenie rejestru, uruchomienie zainstalowanej wersji, deinstalacja.
+- [ ] docs/TESTING.md z wynikami, katalog release/.
+
+## Decyzje techniczne
+- Własny renderer mdast→DOM (mapa źródłowa, brak innerHTML); parsowanie w Web Workerze z fallbackiem na wątek główny (Vite dev wstrzykuje klienta HMR do workera).
+- Jeden EditorView, EditorState per dokument.
+- Okno tworzone w `setup()` (on_navigation), pokazywane po pierwszym renderze.
+- Pliki nie-UTF-8 dekodowane bezstratnie jako Windows-1250, zapis po zgodzie na konwersję.
+- msedgedriver nie przekazuje argumentów do aplikacji WebView2 → w E2E pliki otwierane hakiem `openFile` (ta sama ścieżka kodu); argumenty CLI testowane w G1 (druga instancja), teście Rust i ręcznie.
+- Edycja JSON w PowerShell 5 bez `-Encoding UTF8` psuje polskie znaki – edytować pliki narzędziami zachowującymi UTF-8.
+
+## Problemy otwarte
+- Brak załączonego zrzutu referencyjnego w zleceniu – kierunek wizualny wg opisu i palet.

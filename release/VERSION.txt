@@ -1,0 +1,12 @@
+﻿Markdown editor by Paweł Kowalczuk
+Wersja: 1.0.0
+Data kompilacji: 2026-11-28 04:04
+Platforma: Windows 10/11 x64
+Instalator: Markdown editor by Paweł Kowalczuk_1.0.0_x64-setup.exe
+Rozmiar: 4.15 MB
+SHA-256: 6A59FAAD28E3010B601667B51A8BB915C76F18CD4197C56E159ADCED0D11E11E
+Typ: NSIS, instalacja dla bieżącego użytkownika (bez uprawnień administratora)
+WebView2: wykrywany; jeśli brak – pobierany bootstrapper Microsoft (wymaga internetu tylko wtedy)
+Podpis cyfrowy: brak (status Authenticode: NotSigned) – Windows SmartScreen może wyświetlić ostrzeżenie
+Identyfikator aplikacji: pl.pawelkowalczuk.markdowneditor
+Dane użytkownika: %LOCALAPPDATA%\pl.pawelkowalczuk.markdowneditor

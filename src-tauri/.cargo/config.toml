@@ -1,0 +1,5 @@
+﻿# On the development machine parallel rustc jobs intermittently fail with
+# 'only metadata stub found for rlib dependency core' (toolchain files locked while scanned).
+# A single job is slower but reliable. Remove this on machines without the problem.
+[build]
+jobs = 1
