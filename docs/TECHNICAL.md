@@ -220,5 +220,5 @@ Ograniczenie: mechanizm minimalizuje, ale nie eliminuje całkowicie wyścigów z
 - Nowa komenda: dodaj wpis w `app/commands.ts` (etykieta, skrót, `run`) — automatycznie trafia do skrótów; dodaj do menu (`ui/MenuBar.tsx`) lub paska (`ui/Toolbar.tsx`).
 - Nowy typ węzła mdast w podglądzie: `renderNode` w `markdown/render.ts`; każdy widoczny tekst dodawaj przez `addSeg` z mapą z `alignValue`, a elementy blokowe przez `anchor()`.
 - Nowy kolor: pole w `Palette` + wartości w obu motywach + wpis w `COLOR_GROUPS`; w CSS używaj `var(--nazwa-w-kebab-case)`. Motywy własne bez tego pola dostaną wartość z motywu bazowego przy wczytaniu.
-- Wydania: każdy nowy instalator dodawaj do `release/` obok poprzednich (nie usuwaj ani nie nadpisuj starszych), zaktualizuj `release/RELEASES.md` i `release/VERSION.txt`. Pliki `.exe` w `release/` nie są śledzone przez git.
+- Wydania: każdy nowy instalator dodawaj do `release/windows/` (macOS: `release/macos/`) obok poprzednich (nie usuwaj ani nie nadpisuj starszych), zaktualizuj `release/RELEASES.md` i `release/VERSION.txt`, a następnie opublikuj go w GitHub Releases: `node scripts/publish-release.mjs <wersja> <windows|macos> <plik>` (pełne zasady w `AGENTS.md`). Instalatory w `release/` nie są śledzone przez git.
 - Nowa komenda Rust: funkcja w `lib.rs`, rejestracja w `generate_handler!`, wrapper w `src/lib/api.ts`.

@@ -9,5 +9,7 @@ tests/e2e/.work/
 .appdata*/
 test-data/.appdata*/
 # built installers (artifacts; see release/VERSION.txt for the checksum)
-release/*.exe
+release/**/*.exe
+release/**/*.dmg
+release/**/*.msi
 .rtest/

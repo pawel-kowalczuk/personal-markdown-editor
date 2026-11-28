@@ -2,7 +2,7 @@
 Wersja: 1.0.6 (najnowsza; wszystkie wydania: RELEASES.md)
 Data kompilacji: 2026-11-28 17:01
 Platforma: Windows 10/11 x64
-Instalator: Markdown editor by Paweł Kowalczuk_1.0.6_x64-setup.exe
+Instalator: release/windows/Markdown editor by Paweł Kowalczuk_1.0.6_x64-setup.exe
 Rozmiar: 4.16 MB
 SHA-256: 1CFC288BF1760620960DCF23AACBAA86C01CCE61CAE84AAC51A3F49875681E4F
 Typ: NSIS, instalacja dla bieżącego użytkownika (bez uprawnień administratora)

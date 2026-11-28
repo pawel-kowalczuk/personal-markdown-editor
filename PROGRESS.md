@@ -50,7 +50,7 @@ Specyfikacja: `docs/SPEC.md`. Aktualizowany po każdym istotnym etapie.
 
 ## Decyzje techniczne
 - Instalator budować przez `npm run bundle` (nie samo `tauri build`) – inaczej brak uproszczonej aktualizacji.
-- Wydania: każdy instalator zostaje w `release/` (bez usuwania i nadpisywania starszych), indeks w `release/RELEASES.md`.
+- Wydania: każdy instalator zostaje w `release/windows/` lub `release/macos/` (bez usuwania i nadpisywania starszych), indeks w `release/RELEASES.md`; każda ukończona wersja jest też publikowana w GitHub Releases (zasady: `AGENTS.md`).
 - Własny renderer mdast→DOM (mapa źródłowa, brak innerHTML); parsowanie w Web Workerze z fallbackiem na wątek główny (Vite dev wstrzykuje klienta HMR do workera).
 - Jeden EditorView, EditorState per dokument.
 - Okno tworzone w `setup()` (on_navigation), pokazywane po pierwszym renderze.
