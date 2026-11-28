@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.5 — 2026-11-28
+
+### Zmieniono
+- Uproszczona aktualizacja: jeśli instalator wykryje zainstalowaną wcześniejszą wersję, zamiast pytania o odinstalowanie i wyboru folderu pokazuje ekran „Aktualizacja” (wersja zainstalowana, nowa wersja, dotychczasowa lokalizacja) z przyciskiem „Aktualizuj”. Pliki programu są zastępowane w miejscu – folder instalacji, ustawienia, motywy, sesja, kopie robocze i skojarzenia plików pozostają bez zmian. Pole „Utwórz skrót na pulpicie” przy aktualizacji jest zaznaczone tylko wtedy, gdy skrót już istnieje. Ta sama wersja: ekran „Ponowna instalacja”. Pierwsza instalacja i instalacja starszej wersji działają jak dotychczas.
+- Budowanie instalatora: `npm run bundle` (`scripts/build-installer.mjs`) – Tauri generuje skrypt NSIS, skrypt nanosi zmiany przepływu aktualizacji i kompiluje instalator ponownie.
+- Rejestracja skojarzeń w instalatorze korzysta z identyfikatora aplikacji (bez zmian w zapisywanych kluczach).
+
 ## 1.0.4 — 2026-11-28
 
 ### Dodano

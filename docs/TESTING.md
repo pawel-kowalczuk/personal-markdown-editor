@@ -1,6 +1,6 @@
 # Testy i wyniki
 
-Środowisko: Windows 10 Home 19045, i7-6700K (4C/8T), 32 GB RAM, WebView2 158.0.4370.45, skalowanie 100%. Data: 2026-11-28. Wersja: **1.0.4**.
+Środowisko: Windows 10 Home 19045, i7-6700K (4C/8T), 32 GB RAM, WebView2 158.0.4370.45, skalowanie 100%. Data: 2026-11-28. Wersja: **1.0.5**.
 
 ## Uruchamianie
 
@@ -22,7 +22,7 @@ E2E wymaga `tauri-driver` (`cargo install tauri-driver`) i `msedgedriver.exe` w 
 |---|---|
 | Vitest (jednostkowe/integracyjne, jsdom) | **89/89 PASS** |
 | cargo test | **16/16 PASS** |
-| E2E na buildzie release 1.0.4 (`target/release`) | **30/30 PASS** |
+| E2E na buildzie release 1.0.5 (`target/release`) | **30/30 PASS** |
 | E2E na aplikacji zaktualizowanej z 1.0.1 do 1.0.2 instalatorem z `release/` | **29/29 PASS** |
 | Aktualizacja 1.0.0 → 1.0.1, 1.0.1 → 1.0.2 oraz 1.0.2 → 1.0.3 na rzeczywistej instalacji (stan przed/po + wczytanie kopii danych) | **PASS** (szczegóły niżej) |
 
@@ -125,3 +125,19 @@ Ta sama procedura. Wynik: wersja exe i wpisu deinstalacji 1.0.2 → 1.0.3; dane 
 ## Uwaga o stabilności testu D5 (1.0.4)
 
 Podczas pełnego przebiegu na buildzie 1.0.4 test D5 raz (1 z 5 uruchomień) wykazał utratę zaznaczenia w podglądzie, gdy zaznaczenie powstawało przy fokusie wciąż w edytorze. Przyczyna: wyścig przy przekazywaniu fokusu (edytor resetował zaznaczenie dokumentu). Poprawka w `PreviewPane.tsx` przywraca zaznaczenie podglądu, jeśli zostało wyczyszczone, a fokus pozostał w podglądzie. Po poprawce: D5 5/5 PASS z rzędu, pełny zestaw 30/30 PASS.
+
+## Instalator 1.0.5 – pierwsza instalacja i aktualizacja
+
+Test na izolowanym produkcie testowym („MDE Installer Test”, identyfikator `pl.pawelkowalczuk.markdowneditor.installertest`, wersje 0.9.0 i 0.9.1) zbudowanym tym samym skryptem `scripts/build-installer.mjs` – bez wpływu na instalację użytkownika. Strony instalatora obsługiwane komunikatami okien (`scripts/click-button.ps1`, `set-edit-text.ps1`), zrzuty okien (`capture-window.ps1`).
+
+| Scenariusz | Oczekiwane | Wynik |
+|---|---|---|
+| Pierwsza instalacja 0.9.0 | strona powitalna, wybór folderu (jak dotychczas), instalacja w wybranym folderze `C:\Users\Public\MDE-installer-test\Inna lokalizacja ąę`, strona końcowa z zaznaczonymi „Uruchom” i „Utwórz skrót na pulpicie” | PASS |
+| Aktualizacja 0.9.0 → 0.9.1 | po stronie powitalnej strona „Aktualizacja” (wersja 0.9.0 → 0.9.1, dotychczasowy folder, informacja o zachowaniu danych) z przyciskiem „Aktualizuj”; brak pytania o odinstalowanie; brak strony wyboru folderu; instalacja w tym samym folderze; „Utwórz skrót na pulpicie” niezaznaczone (skrót nie istniał) | PASS |
+| Zachowanie danych i rejestracji przy aktualizacji | `settings.json`, `session.json`, kopia robocza – identyczne (SHA-256); ProgID, `OpenWithProgids`, folder w rejestrze, skrót w menu Start – bez zmian; domyślny folder nie został utworzony; rejestracje prawdziwej aplikacji nienaruszone | PASS |
+| Zaktualizowana aplikacja wczytuje dane | aktywny motyw własny „Motyw testowy aktualizacji” (akcent #AA5500), zapisana zmiana motywu Deep Dark, ostatnie pliki, propozycja odzyskania kopii roboczej | PASS |
+| Ponowna instalacja tej samej wersji | strona „Ponowna instalacja” z przyciskiem „Zainstaluj” (etykietę skrócono po teście – wcześniejsza „Zainstaluj ponownie” nie mieściła się w przycisku) | PASS |
+| Instalacja starszej wersji (0.9.0 na 0.9.1) | standardowa strona Tauri z wyborem odinstalowania (bez zmian) | PASS |
+| Sprzątanie | deinstalacja produktu testowego usuwa jego pliki, wpisy i klucze skojarzeń; klucze aplikacji użytkownika i inne programy w `OpenWithProgids` bez zmian | PASS |
+
+Instalator 1.0.5 zawiera te zmiany (6 znaczników `MdeUpdate` w skrypcie, plik w `bundle/nsis` identyczny z wynikiem `makensis` po zmianach). Na komputerze użytkownika wersja 1.0.5 nie była instalowana w ramach testów (zainstalowana pozostaje 1.0.3).

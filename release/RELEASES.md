@@ -2,7 +2,7 @@
 
 Wszystkie wersje instalatora są przechowywane w tym katalogu; nowe wydania są dodawane bez usuwania ani nadpisywania poprzednich. Najnowsza wersja jest opisana w `VERSION.txt`.
 
-Instalatory nie są podpisane cyfrowo (Windows SmartScreen może wyświetlić ostrzeżenie). Instalacja nowszej wersji na istniejącej zachowuje ustawienia, sesję, kopie robocze i skojarzenia plików.
+Instalatory nie są podpisane cyfrowo (Windows SmartScreen może wyświetlić ostrzeżenie). Instalacja nowszej wersji na istniejącej zachowuje ustawienia, sesję, kopie robocze i skojarzenia plików. Od wersji 1.0.5 instalator po wykryciu wcześniejszej wersji pokazuje ekran „Aktualizacja” z przyciskiem „Aktualizuj” i zachowuje dotychczasowy folder instalacji (starsze instalatory pytały o odinstalowanie i folder).
 
 | Wersja | Plik | Rozmiar | SHA-256 | Zmiany |
 |---|---|---|---|---|
@@ -11,3 +11,4 @@ Instalatory nie są podpisane cyfrowo (Windows SmartScreen może wyświetlić os
 | 1.0.2 | `Markdown editor by Paweł Kowalczuk_1.0.2_x64-setup.exe` | 4.16 MB | `E5AB670B93D6C231716F206B555A775F74BBFC2C35125C6038C13E89C6260C78` | Motywy własne (zapis zmian przyciskiem, zapis jako nowy motyw, zmiana nazwy, usuwanie), pytanie o niezapisane zmiany kolorów, lista czcionek edytora z Inter. |
 | 1.0.3 | `Markdown editor by Paweł Kowalczuk_1.0.3_x64-setup.exe` | 4.16 MB | `2CC73F9A3055AEC9302ABAB37F6094F5E1E82D73BAF3DDFA60CED2C8DB205170` | Ustawienia → Kolory pogrupowane według miejsc w oknie (Interfejs aplikacji, Tekst i zaznaczenie, Edytor, Podgląd dokumentu, Bloki kodu, Komunikaty) z opisem każdego koloru w podpowiedzi. |
 | 1.0.4 | `Markdown editor by Paweł Kowalczuk_1.0.4_x64-setup.exe` | 4.16 MB | `FFDA72A19CA5DAEFD878137F80A5E22ADC188B7B01893D2364A8575E3069C979` | Przycisk  za ostatnią zakładką tworzy nowy dokument; stabilniejsze przekazanie zaznaczenia z podglądu do edytora. |
+| 1.0.5 | `Markdown editor by Paweł Kowalczuk_1.0.5_x64-setup.exe` | 4.16 MB | `8C56D970A1BDBCF40A934DF7452118AF7AA3C1A9FA96F6753972DF2AA5645417` | Uproszczona aktualizacja: przy wykrytej wcześniejszej wersji ekran „Aktualizacja” z przyciskiem „Aktualizuj” (bez pytania o odinstalowanie i bez wyboru folderu). |

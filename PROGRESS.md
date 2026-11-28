@@ -39,10 +39,14 @@ Specyfikacja: `docs/SPEC.md`. Aktualizowany po każdym istotnym etapie.
 ## Wersja 1.0.4
 - [x] Przycisk „+” za ostatnią zakładką (`src/ui/TabBar.tsx`, `newDocument({ atEnd })`), poprawka wyścigu zaznaczenia podglądu. Testy: 89 Vitest, 16 Rust, 30/30 E2E (release).
 
+## Wersja 1.0.5
+- [x] Uproszczona aktualizacja w instalatorze (`scripts/build-installer.mjs`, `npm run bundle`), hooki skojarzeń oparte na `${BUNDLEID}`. Scenariusze instalatora sprawdzone na izolowanym produkcie testowym; 89 Vitest, 16 Rust, 30/30 E2E (release).
+
 ## Pozostałe (wymagają ingerencji w system lub ręcznej akcji)
 - Test przy fizycznie odłączonej sieci, systemowe skalowanie Windows, instalacja na systemie bez WebView2.
 
 ## Decyzje techniczne
+- Instalator budować przez `npm run bundle` (nie samo `tauri build`) – inaczej brak uproszczonej aktualizacji.
 - Wydania: każdy instalator zostaje w `release/` (bez usuwania i nadpisywania starszych), indeks w `release/RELEASES.md`.
 - Własny renderer mdast→DOM (mapa źródłowa, brak innerHTML); parsowanie w Web Workerze z fallbackiem na wątek główny (Vite dev wstrzykuje klienta HMR do workera).
 - Jeden EditorView, EditorState per dokument.

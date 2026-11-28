@@ -1,6 +1,6 @@
 # Dokumentacja techniczna
 
-Markdown editor by Paweł Kowalczuk 1.0.4 — Tauri 2 + React 19 + TypeScript + CodeMirror 6 + remark.
+Markdown editor by Paweł Kowalczuk 1.0.5 — Tauri 2 + React 19 + TypeScript + CodeMirror 6 + remark.
 Dokument opisuje architekturę na tyle, by kolejny programista lub agent mógł rozwijać projekt bez ponownej analizy całości.
 
 ## 1. Architektura
@@ -107,8 +107,17 @@ W trybie deweloperskim Vite wstrzykuje klienta HMR do Web Workera, co uniemożli
 ## 5. Budowanie i instalator
 
 ```powershell
-npm run bundle           # = tauri build --bundles nsis
+npm run bundle           # = node scripts/build-installer.mjs
 ```
+
+`scripts/build-installer.mjs` uruchamia `tauri build --bundles nsis`, a następnie modyfikuje wygenerowany skrypt `target/release/nsis/x64/installer.nsi` w ściśle określonych miejscach (oryginał zostaje w `installer.tauri.nsi`) i kompiluje go ponownie `makensis` z instalacji NSIS Tauri (`%LOCALAPPDATA%\tauri\NSIS`). Zmiany:
+- wykryta instalacja tej samej lub starszej wersji → jedna strona „Aktualizacja” / „Ponowna instalacja” z przyciskiem „Aktualizuj” / „Zainstaluj”; pliki są zastępowane w miejscu (bez uruchamiania deinstalatora), więc dane i skojarzenia nie są ruszane,
+- strona wyboru folderu jest pomijana przy aktualizacji (`$INSTDIR` ustawia standardowe `RestorePreviousInstallLocation`),
+- przy aktualizacji pole „Utwórz skrót na pulpicie” jest zaznaczone tylko, gdy skrót już istnieje,
+- pierwsza instalacja i instalacja starszej wersji – bez zmian (standardowe strony Tauri).
+Jeżeli po aktualizacji Tauri któryś punkt zaczepienia nie zostanie znaleziony, budowanie kończy się błędem z nazwą zmiany – wtedy należy przejrzeć `scripts/build-installer.mjs`. Teksty nowych stron są w tym samym skrypcie (polski i angielski).
+
+Test scenariuszy instalatora bez wpływu na instalację użytkownika: zbuduj wariant testowy z innym identyfikatorem (`node scripts/build-installer.mjs --debug --config <plik.json>` z polami `productName`, `identifier`, `mainBinaryName`, `version`), a strony instalatora obsługuj skryptami `scripts/click-button.ps1`, `scripts/set-edit-text.ps1` i `scripts/capture-window.ps1`. Skojarzenia w `nsis/hooks.nsh` używają `${BUNDLEID}`, więc wariant testowy ma własne klucze rejestru.
 Wynik: `src-tauri/target/release/markdown-editor.exe` oraz `src-tauri/target/release/bundle/nsis/*-setup.exe`. Gotowy instalator kopiowany jest do `release/`.
 
 Konfiguracja instalatora (`src-tauri/tauri.conf.json`):
