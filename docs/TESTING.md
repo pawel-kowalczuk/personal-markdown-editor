@@ -23,8 +23,8 @@ E2E wymaga `tauri-driver` (`cargo install tauri-driver`) i `msedgedriver.exe` w 
 | Vitest (jednostkowe/integracyjne, jsdom) | **89/89 PASS** |
 | cargo test | **16/16 PASS** |
 | E2E na buildzie release 1.0.3 (`target/release`) | **29/29 PASS** |
-| E2E na aplikacji zaktualizowanej z 1.0.1 do 1.0.2 instalatorem z `release/` (wersja 1.0.3 nie była instalowana na komputerze użytkownika) | **29/29 PASS** |
-| Aktualizacja 1.0.0 → 1.0.1 oraz 1.0.1 → 1.0.2 na rzeczywistej instalacji (stan przed/po + wczytanie kopii danych) | **PASS** (szczegóły niżej) |
+| E2E na aplikacji zaktualizowanej z 1.0.1 do 1.0.2 instalatorem z `release/` | **29/29 PASS** |
+| Aktualizacja 1.0.0 → 1.0.1, 1.0.1 → 1.0.2 oraz 1.0.2 → 1.0.3 na rzeczywistej instalacji (stan przed/po + wczytanie kopii danych) | **PASS** (szczegóły niżej) |
 
 ## Powiązanie wymagań z testami
 
@@ -116,3 +116,7 @@ Procedura: zrzut stanu (`scripts/upgrade-snapshot.ps1`) przed i po cichej instal
 ## Aktualizacja 1.0.1 → 1.0.2 (rzeczywista instalacja użytkownika)
 
 Ta sama procedura co dla 1.0.1. Wynik: wersja exe i wpisu deinstalacji 1.0.1 → 1.0.2; `settings.json`, `session.json`, kopie robocze i `.window-state.json` identyczne (SHA-256); wartość domyślna `.md`, UserChoice, `OpenWithProgids`, ProgID, wpis `Applications` – bez zmian; skrót w menu Start zachowany; skrót na pulpicie utworzony przez tryb cichy usunięty (nie istniał wcześniej). Wersja 1.0.2 wczytuje ustawienia 1.0.1 – w tym zapisane wcześniej zmiany kolorów motywu Deep Dark jako zmiany motywu wbudowanego – oraz przywraca sesję (3/3 zakładki, aktywna zakładka). E2E na zaktualizowanej instalacji: 29/29 PASS.
+
+## Aktualizacja 1.0.2 → 1.0.3 (rzeczywista instalacja użytkownika)
+
+Ta sama procedura. Wynik: wersja exe i wpisu deinstalacji 1.0.2 → 1.0.3; dane użytkownika, stan okna, wartość domyślna `.md`, UserChoice, `OpenWithProgids`, ProgID i wpis `Applications` – bez zmian; skrót w menu Start zachowany; skrót na pulpicie z trybu cichego usunięty (nie istniał wcześniej). Wersja 1.0.3 wczytuje ustawienia (motyw, zmiany kolorów, czcionki, układ, synchronizacje, ostatnie pliki) i przywraca sesję (1/1 zakładka, aktywna zakładka) z kopii danych – wszystkie sprawdzenia PASS.

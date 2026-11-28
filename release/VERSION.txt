@@ -12,4 +12,4 @@ WebView2: wykrywany; jeśli brak – pobierany bootstrapper Microsoft (wymaga in
 Podpis cyfrowy: brak (status Authenticode: NotSigned) – Windows SmartScreen może wyświetlić ostrzeżenie
 Identyfikator aplikacji: pl.pawelkowalczuk.markdowneditor
 Dane użytkownika: %LOCALAPPDATA%\pl.pawelkowalczuk.markdowneditor
-Weryfikacja: 89 testów Vitest, 16 testów Rust, 29/29 E2E na buildzie release i (instalacja 1.0.2 zweryfikowana przy poprzednim wydaniu)
+Weryfikacja: 89 testów Vitest, 16 testów Rust, 29/29 E2E na buildzie release i i aktualizacja instalacji użytkownika 1.0.2 → 1.0.3 (ustawienia, sesja i skojarzenia zachowane)
