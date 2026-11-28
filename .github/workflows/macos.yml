@@ -126,3 +126,4 @@ jobs:
             tests/e2e/.work/macos-package/**
           retention-days: 7
           if-no-files-found: ignore
+          include-hidden-files: true
